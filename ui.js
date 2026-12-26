@@ -5,7 +5,7 @@ let ac;function beep(f,d=0.1,type='triangle',v=0.08){try{ac=ac||new AudioContext
 // Açılış (sn): durakta bekler → gözleri kapanır → Harput zindanında uyanır → oyun başlar. Tık: atla.
 const STORY={nod:1.5,shut:3.5,wake:4.5,open:5.8,legend:7,end:10};
 // Final (sn): at arabası kaleden uzaklaşır → gözler kapanır/açılır, durak → 5 numara gelir → yazılar.
-const WIN={shut:4.5,stop:5.5,bus:6.5,text:9.5};
+const WIN={shut:4.5,stop:5.5,bus:10,text:13};
 const ramp=(t,a,b)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k)};
 function eyelids(c){if(c<=0)return;g.fillStyle='#020208'; // c: 0 açık, 1 kapalı
   for(const s of [1,-1]){const y=s>0?0:480,h=y+s*(300*c-60);g.beginPath();g.moveTo(-5,y-s*5);g.lineTo(-5,h);
@@ -34,7 +34,7 @@ function drawEnd(){
   if(state==='won'){const t=winT;drawScene();
     eyelids(t<WIN.stop?ramp(t,WIN.shut-0.8,WIN.shut):1-ramp(t,WIN.stop,WIN.stop+1));
     if(t<WIN.shut)return caption('At arabalı 5 numaraya yetiştin!');
-    if(t<WIN.text)return t>WIN.stop+0.5?caption('Durakta uyandın. 5 numara nihayet geliyor.'):undefined;
+    if(t<WIN.text)return t>WIN.stop+0.5?caption(t<WIN.bus+0.5?'Üç katman zindandan çıktım, beş numara hâlâ gelmemiş...':'Aa, 5 numara nihayet geliyor!'):undefined;
     g.fillStyle='rgba(5,6,16,.62)';g.fillRect(0,0,800,218);
     text('KAÇTIN!',400,62,52,COL.torch);text('Durakta uyandın. 5 numara nihayet geldi.',400,96,20);
     text('Süt Kalesi efsanesi',400,134,19,COL.torch);text('Su kıt, süt boldu; kalenin harcı sütle karıldı.',400,160,16);

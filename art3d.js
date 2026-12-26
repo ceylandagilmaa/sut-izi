@@ -366,7 +366,7 @@ function updateActors(dt){
   guards.forEach((gd,i)=>{const w=W.guards[i],b=w.body,d=w.x===undefined?0:Math.hypot(gd.x-w.x,gd.y-w.y);w.x=gd.x;w.y=gd.y;w.step+=d*0.36;
     at(b,gd).rotation.y=turn(b.rotation.y,Math.PI/2-gd.dir,1-Math.exp(-14*dt));b.position.y=Math.abs(Math.sin(w.step))*0.01;if(b.legs){b.legs[0].rotation.x=Math.sin(w.step)*0.5;b.legs[1].rotation.x=-Math.sin(w.step)*0.5}});
   updateLamps();
-  const danger=Math.max(0,...guards.map(gd=>gd.alert))/CFG.detect;beatT-=dt; // kalp atışı
+  const danger=Math.max(0,...guards.map(gd=>gd.alert/CFG.detect),gerilim>0?0.3+0.5*Math.min(1,gerilim/8):0);beatT-=dt; // kalp atışı
   if(state==='play'&&danger>0.02&&beatT<=0){beatT=0.75-0.4*danger;beep(58,0.13,'sine',0.35);setTimeout(()=>beep(48,0.16,'sine',0.28),130)}
   W.key.visible=!hasKey;W.key.rotation.y=clock*1.2;W.key.position.y=0.34+Math.sin(clock*2)*0.02;
   W.hinge.scale.y+=((hasKey?0.12:1)-W.hinge.scale.y)*(1-Math.exp(-2.5*dt));W.hinge.position.y=1.12*(1-W.hinge.scale.y);if(W.cart)updateCart()}
@@ -411,6 +411,7 @@ function edge(rgb,a){const v=g.createRadialGradient(400,240,190,400,240,480);v.a
 function drawHud(){if(state==='won')return drawEnd();
   if(state==='play'){edge('0,0,0',0.45);
     if(inShadow(P)){edge('40,60,150',0.55);text('Gölgedesin: görünmezsin',400,36,14,'#a9b8ff')}
+    if(gerilim>0)edge('200,30,20',Math.min(1,gerilim/4)*(0.26+0.1*Math.sin(clock*7))); // süt izi telaşı
     for(const gd of guards)if(gd.alert>0){const k=Math.min(1,gd.alert/CFG.detect),a=Math.atan2(gd.y-P.y,gd.x-P.x)-look.yaw-Math.PI/2; // nöbetçinin yönü: yukarı = ön
       edge('200,30,20',(0.3+0.5*k)*(0.75+0.25*Math.sin(clock*14)));g.strokeStyle='#ff5a3c';g.lineWidth=5+6*k;g.beginPath();g.arc(400,240,96,a-0.32,a+0.32);g.stroke();
       const x=400+Math.cos(a)*118,y=240+Math.sin(a)*118;g.fillStyle='#ff5a3c';g.beginPath();for(const [d,r] of [[0,14],[2.3,10],[-2.3,10]])g.lineTo(x+Math.cos(a+d)*r,y+Math.sin(a+d)*r);g.fill();g.lineWidth=1}
