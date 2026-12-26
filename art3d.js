@@ -345,6 +345,7 @@ function updateGirl(dt){const s=W.girlPos,b=W.kiz,dx=P.x-s.x,dy=P.y-s.y,d=Math.h
   const low=keys.ShiftLeft||keys.ShiftRight;kam.pour=Math.max(0,kam.pour-dt*1.1);
   if(kam.pour>0.1)b.rotation.y=turn(b.rotation.y,Math.PI/2-look.yaw,1-Math.exp(-16*dt));else if(walk)b.rotation.y=turn(b.rotation.y,Math.atan2(dx,dy),1-Math.exp(-9*dt));
   at(b,P);b.rotation.x=0;b.position.y=0;b.poz(0,false);b.canlandir(dt,walk?(low?0.5:1):0,walk?U(d)/V.boy*0.72:0,kam.pour>0.35?1:0);
+  window.ANIM.update(dt,b,{moving:walk,quiet:low,pouring:kam.pour>0.35,intro:state==='story'});
   kam.alcak+=((low&&walk?1:0)-kam.alcak)*Math.min(1,dt*6);b.scale.set(V.boy,V.boy*(1-kam.alcak*0.09),V.boy);W.golge.position.set(U(P.x),0,U(P.y))}
 function updateCam(dt){const c=Math.cos(look.yaw),s=Math.sin(look.yaw),x0=U(P.x),z0=U(P.y),y0=V.goz-kam.alcak*0.06,cp=Math.cos(look.pitch),sp=Math.sin(look.pitch);
   let o=0;while(o<V.omuz&&bos(x0-s*(o+0.02),z0+c*(o+0.02)))o+=0.02; // omuz payı duvara dayanmasın
@@ -516,4 +517,5 @@ window.draw=()=>{const now=performance.now(),dt=Math.min(0.05,(now-lastT)/1000);
     updateWalls(dt);updateActors(dt);updateTrail();updateBits(dt);updateGirl(dt);updateCam(dt);updateTorches(dt);updateDust();if(state==='story')wakeUp()}
   render();g.clearRect(0,0,800,480);if(!drawIntro())drawHud()};
 loadModels();
+window.ANIM.load(1.7*V.boy,world).catch(e=>console.warn('animasyon yüklenemedi:',e));
 })();
