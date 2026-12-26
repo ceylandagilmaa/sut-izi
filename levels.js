@@ -3,7 +3,7 @@ const T=32;
 const COL={night:'#141B3C',stone:'#6B6A75',milk:'#F4F1E4',torch:'#F2A033',guard:'#C8402F'};
 // # duvar  C çatlak duvar  . zemin  P oyuncu  K anahtar  D kapı  J süt küpü
 const LEVELS=[
-{name:'1. Zindan',hint:'Çatlak duvara tıkla: süt harcı yumuşatır. Anahtarı al (E), kapıya git.',
+{name:'1. Süt Kalesi Zindanı',hint:'Çatlak duvara tıkla: süt harcı yumuşatır. Anahtarı al (E), kapıya git.',
  map:[
  '#########################',
  '#......#................#',
@@ -21,7 +21,7 @@ const LEVELS=[
  '#.................#..D..#',
  '#########################'],
  guards:[[[10,8],[22,8]]],shadows:[]},
-{name:'2. Kale İçi',hint:'Gölgedeyken görünmezsin. Anahtar, minare gölgesinin ucunda.',
+{name:'2. Eğri Minare Avlusu',hint:'Gölgedeyken görünmezsin. Anahtar, minare gölgesinin ucunda.',
  map:[
  '#########################',
  '#...........#...........#',
@@ -40,7 +40,7 @@ const LEVELS=[
  '#########################'],
  guards:[[[4,7],[20,7]],[[15,2],[22,5]],[[20,11],[9,11]]],
  shadows:[[[1,12],[3,13],[21,3],[20,1]]]},
-{name:'3. Surlar',hint:'Şafak söküyor. Burçtaki anahtarı al, sonra V numarayı bekle.',
+{name:'3. Harput Surları',hint:'Şafak söküyor. Burçtaki anahtarı al, sonra V numarayı bekle.',
  map:[
  '#########################',
  '#########################',
