@@ -1,8 +1,8 @@
 // A: oynanış, nöbetçiler, kontroller
 // ---------- ayarlar (tasarımcı buradan değiştirir) ----------
-// Birinci şahıs: hızlar üstten görünümün yaklaşık %60'ı, süre ve iz ömürleri buna göre uzun. T=32 piksel = 1 kare.
-const CFG={time:480,speed:62,quiet:33,guardSpeed:31,chaseSpeed:40,view:135,fov:0.65,
-  detect:1.1,reach:75,use:52,maxMilk:3,prints:9,printLife:23,cartDelay:14,cartExtra:[6,5],seepLife:11,
+// Omuz kamerası: 1 kare (T=32 piksel) yaklaşık 2,6 metre. Hızlar buna göre düşük, süre ve iz ömürleri uzun.
+const CFG={time:600,speed:46,quiet:25,guardSpeed:23,chaseSpeed:30,view:135,fov:0.65,
+  detect:1.3,reach:75,use:52,maxMilk:3,prints:9,printLife:31,cartDelay:18,cartExtra:[8,6],seepLife:15,
   mouse:0.0022,startYaw:[0,-0.5,0]};
 const look={yaw:0,pitch:0}; // bakış: yaw nöbetçinin dir açısıyla aynı düzende (0 = doğu)
 const cv=document.getElementById('c'),g=cv.getContext('2d'),keys={};g.scale(2,2); // yazılar net olsun: 1600×960 tuval, 800×480 koordinat
@@ -16,7 +16,7 @@ function move(o,dx,dy,r){if(free(o.x+dx,o.y,r))o.x+=dx;if(free(o.x,o.y+dy,r))o.y
 function inShadow(p){return LEVELS[lv].shadows.some(s=>{let inside=false;for(let i=0,j=s.length-1;i<s.length;j=i++){
   const a=mid(...s[i]),b=mid(...s[j]);if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside}return inside})}
 function say(t,s=3){msg=t;msgT=s}
-function load(i){lv=i;const L=LEVELS[i];map=L.map.map(r=>r.split(''));jars=[];hasKey=false;cart=null;trail=[];milk=0;prints=0;levelStart=timeLeft;look.yaw=CFG.startYaw[i];look.pitch=0;
+function load(i){lv=i;const L=LEVELS[i];map=L.map.map(r=>r.split(''));jars=[];hasKey=false;cart=null;trail=[];milk=0;prints=0;levelStart=timeLeft;look.yaw=CFG.startYaw[i];look.pitch=-0.08;
   map.forEach((r,y)=>r.forEach((c,x)=>{const p=mid(x,y);if(c==='P')P={...p};if(c==='K')key=p;if(c==='D')door=p;if(c==='J')jars.push(p);if('PKDJ'.includes(c))map[y][x]='.'}));
   guards=L.guards.map(w=>({...mid(...w[0]),way:w.map(a=>mid(...a)),i:1,dir:0,alert:0,path:[]}));say(L.hint,6)}
 // Nöbetçi duvarlardan geçmesin diye kare bazlı en kısa yol.
@@ -37,7 +37,7 @@ function pour(){const t={x:mouse.x,y:mouse.y};if(dist(P,t)>CFG.reach)return say(
   else if(!solid(t.x,t.y)&&sees(P,t)){milk--;trail.push({x:t.x,y:t.y,life:CFG.printLife,puddle:true});beep(500,0.12,'sine')}}
 function use(){const j=jars.find(j=>dist(P,j)<CFG.use);if(j){milk=CFG.maxMilk;beep(660,0.15);return say('Tulum doldu.',1.5)}
   if(!hasKey&&dist(P,key)<CFG.use){hasKey=true;beep(880,0.15);beep(1320,0.3);
-    if(lv===2){cart={wait:CFG.cartDelay,late:0};timeLeft=Math.max(timeLeft,45);say('ALARM! At arabalı 5 numara yolda. Saklan!',4);beep(150,1,'square')}
+    if(lv===2){cart={wait:CFG.cartDelay,late:0};timeLeft=Math.max(timeLeft,60);say('ALARM! At arabalı 5 numara yolda. Saklan!',4);beep(150,1,'square')}
     else say('Anahtar alındı. Kapıya!',2)}}
 function update(dt){clock+=dt;msgT-=dt;shake=Math.max(0,shake-dt);if(state==='won')winT+=dt;
   if(state==='story'&&(storyT+=dt)>STORY.end)restartAll();if(state!=='play')return;
@@ -76,7 +76,7 @@ let lockFail=false;const locked=()=>document.pointerLockElement===cv;
 function lockMouse(){if(!window.pick3d||locked())return;try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>lockFail=true)}catch(e){lockFail=true}}
 document.addEventListener('pointerlockchange',()=>{if(locked())lockFail=false;else if(state==='play')state='pause'});
 document.addEventListener('mousemove',e=>{if(state!=='play'||!(locked()||lockFail))return;const m=v=>Math.max(-200,Math.min(200,v||0))*CFG.mouse;
-  look.yaw+=m(e.movementX);look.pitch=Math.max(-1.4,Math.min(1.4,look.pitch-m(e.movementY)))});
+  look.yaw+=m(e.movementX);look.pitch=Math.max(-1,Math.min(0.75,look.pitch-m(e.movementY)))});
 cv.addEventListener('mousedown',e=>{cv.focus();const free=window.pick3d&&!locked()&&!lockFail;lockMouse();const r=cv.getBoundingClientRect();mouse={x:(e.clientX-r.left)*800/r.width,y:(e.clientY-r.top)*480/r.height};
   if(window.pick3d)mouse=pick3d()||{x:-999,y:-999}; // 3D: ekranın ortasındaki nokta raycast ile bulunur
   if(state==='menu')startStory();else if(state==='won'){if(winT<WIN.text)winT=WIN.text;else startStory()}else if(state==='story')restartAll();else if(state==='lost')retry();else if(state==='pause')state='play';else if(state==='play'&&!free)pour()});

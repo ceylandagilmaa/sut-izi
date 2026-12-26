@@ -4,9 +4,11 @@
 const {GLTFLoader,cloneModel,EffectComposer,RenderPass,UnrealBloomPass,ShaderPass,OutputPass}=THREE;
 
 // ---------- ayarlar ----------
-const V={wallH:2.7,eye:1.15,crouch:0.95,fov:70,   // duvar boyu, göz yüksekliği (kare), görüş açısı
-  bob:0.022,exposure:1.3,moon:1.1,ambient:0.5,torch:9,torchLights:5,lamp:26,bloom:0.4,
-  maxPixel:1.5};                               // Retina'da en çok bu kadar; yavaşlarsa kendiliğinden düşer
+const V={wallH:1.75,kemer:[1.3,0.62],          // duvar boyu; zindanda kemer başlangıcı ve yükselişi (kare)
+  boy:0.385,                                  // metre → kare (kız 1,7 m = 0,65 kare)
+  uzak:0.92,omuz:0.19,goz:0.6,fov:52,         // kamera: arkaya uzaklık, sağ omuz payı, yükseklik, açı
+  exposure:1.3,moon:1.1,ambient:0.5,torch:7,torchLights:5,lamp:18,bloom:0.4,
+  maxPixel:1.5};                              // Retina'da en çok bu kadar; yavaşlarsa kendiliğinden düşer
 
 const canvas=document.getElementById('c3d');
 const renderer=new THREE.WebGLRenderer({canvas});
@@ -83,23 +85,8 @@ const shapes={
     part(b,Cyl(0.018,0.018,2,8),M.wood,-0.28,0.95,0.48);part(b,new THREE.ConeGeometry(0.045,0.22,4),M.steel,-0.28,2.05,0.48);
     const f=new THREE.Group();f.position.set(0.28,0.68,0.5);b.add(f);part(f,Cyl(0.065,0.075,0.03,8),M.steel,0,-0.08,0);part(f,Cyl(0.02,0.07,0.06,8),M.steel,0,0.1,0); // fener
     for(let i=0;i<4;i++)part(f,Box(0.01,0.16,0.01),M.steel,Math.cos(i*1.57)*0.06,0,Math.sin(i*1.57)*0.06);part(f,Ball(0.035),M.flame).castShadow=false;return b}};
-// Kız öğrenci: örgülü saç, kurdele, yeşil önlük, beyaz yaka, sırt çantası, belinde süt tulumu.
-function buildGirl(){const b=new THREE.Group();b.rotation.order='YXZ';
-  b.feet=[-1,1].map(s=>part(b,Box(0.11,0.1,0.18),M.hair,s*0.09,0.05,0.03));
-  b.legs=new THREE.Group();b.add(b.legs);for(const s of [-1,1]){part(b.legs,Box(0.1,0.1,0.3),M.white,s*0.09,0.16,0.3);part(b.legs,Box(0.1,0.26,0.1),M.white,s*0.09,0.02,0.44);part(b.legs,Box(0.11,0.08,0.18),M.hair,s*0.09,-0.13,0.48)}
-  part(b,Cyl(0.12,0.28,0.46),M.dress,0,0.32,0);part(b,Cyl(0.275,0.29,0.05),M.white,0,0.12,0);part(b,Cyl(0.17,0.18,0.05),M.sash,0,0.4,0);
-  part(b,Cyl(0.11,0.15,0.05),M.white,0,0.54,0);
-  for(const s of [-1,1]){part(b,Cyl(0.035,0.04,0.28,8),M.dress,s*0.17,0.4,0.05,-0.35,0,s*0.35);part(b,Ball(0.04),M.skin,s*0.21,0.27,0.1);part(b,Box(0.035,0.24,0.02),M.bag,s*0.08,0.43,0.145,-0.3)}
-  part(b,Box(0.3,0.32,0.15),M.bag,0,0.4,-0.21);part(b,Box(0.2,0.13,0.05),M.wood,0,0.34,-0.3);
-  const h=b.head=new THREE.Group();h.position.y=0.56;b.add(h);
-  part(h,Ball(0.18),M.skin,0,0.14,0.02);part(h,Ball(0.205),M.hair,0,0.18,-0.04);
-  b.eyes=[-1,1].map(s=>part(h,Ball(0.026),M.dark,s*0.07,0.12,0.19));
-  b.braid=new THREE.Group();b.braid.position.set(0.13,0.08,-0.16);h.add(b.braid);
-  for(let i=0;i<4;i++)part(b.braid,Ball(0.075-i*0.009),M.hair,0,-i*0.09,-0.02);part(b.braid,Box(0.15,0.06,0.06),M.ribbon,0,-0.34,-0.02);
-  part(b,Ball(0.11),M.clay,0.26,0.32,0.05);part(b,Cyl(0.035,0.035,0.08),M.white,0.26,0.45,0.05);return b}
-// sleepy: 0 uyanık, 1 uyuyor (baş öne düşer, gözler kapanır)
-function pose(b,sleepy,sit=false){b.head.rotation.x=sleepy*0.55;b.head.rotation.z=sleepy*0.2;for(const e of b.eyes)e.scale.y=1-sleepy*0.85;
-  b.legs.visible=sit;for(const f of b.feet)f.visible=!sit}
+function buildGirl(kind){const b=KIZ.yap(kind);b.scale.setScalar(V.boy);return b}
+const pose=(b,sleepy,sit=false)=>b.poz(sleepy,sit);
 
 // ---------- at arabalı 5 numara, durak, otobüs ----------
 function sign(txt,w,h,bg,fg,size=90){const c=document.createElement('canvas');c.width=256;c.height=Math.round(256*h/w);const x=c.getContext('2d');
@@ -136,20 +123,20 @@ function hideZone(){for(const s of LEVELS[lv].shadows){const pts=s.map(p=>mid(..
     const f=new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({...o,color:'#02030a',opacity:0.8}));f.position.y=0.012;
     const e=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(U(p.x),0.016,U(p.y)))),new THREE.LineBasicMaterial({...o,color:'#8fa4ff',opacity:0.7}));
     for(const m of [f,e]){m.userData.own=m.userData.noGlow=true;world.add(m)}}
-  const mn=make('minaret');mn.position.set(0.6,0,12.6);mn.scale.setScalar(2.7);mn.traverse(o=>{o.castShadow=false});world.add(mn)}
+  const mn=make('minaret');mn.position.set(0.6,0,12.6);mn.scale.setScalar(1.6);mn.traverse(o=>{o.castShadow=false});world.add(mn)}
 // Bölüm 3: araba surun dışındaki yoldan gelir, gelince kapı açılır ve içeri girer.
-function updateCart(){const c=W.cart,on=!!cart;c.visible=on;const up=on&&cart.wait<=0?1:0;W.bars.scale.y+=((up?0.06:1)-W.bars.scale.y)*0.03;W.bars.position.y=2.3*(1-W.bars.scale.y);if(!on)return;
-  const dx=U(door.x);if(cart.wait>0){W.in=0;const x=dx+1+cart.wait*0.9;W.cartX=W.cartX===undefined?x:W.cartX+(Math.min(W.cartX,x)-W.cartX)*0.1;
-    c.position.set(W.cartX,0,18);c.rotation.y=Math.PI;rollCart(c,W.cartX)}
-  else{W.in=Math.min(1,W.in+0.012);const k=W.in*W.in*(3-2*W.in);c.position.set(W.cartX+(dx-W.cartX)*Math.min(1,k*2),0,18-k*2.6);c.rotation.y=Math.PI-Math.PI/2*Math.min(1,k*2);rollCart(c,k*4)}}
+function updateCart(){const c=W.cart,on=!!cart;c.visible=on;const up=on&&cart.wait<=0?1:0;W.bars.scale.y+=((up?0.06:1)-W.bars.scale.y)*0.03;W.bars.position.y=1.25*(1-W.bars.scale.y);if(!on)return;
+  const dx=U(door.x);if(cart.wait>0){W.in=0;const x=dx+0.5+cart.wait*0.45;W.cartX=W.cartX===undefined?x:W.cartX+(Math.min(W.cartX,x)-W.cartX)*0.1;
+    c.position.set(W.cartX,0,16.4);c.rotation.y=Math.PI;rollCart(c,W.cartX)}
+  else{W.in=Math.min(1,W.in+0.012);const k=W.in*W.in*(3-2*W.in);c.position.set(W.cartX+(dx-W.cartX)*Math.min(1,k*2),0,16.4-k*2.2);c.rotation.y=Math.PI-Math.PI/2*Math.min(1,k*2);rollCart(c,k*4)}}
 function gate(){const g=new THREE.Group();g.position.set(21.5,0,14.5);world.add(g);const m=tiled(M.wall,0.4,1.2);
-  for(const s of [-1,1])part(g,Box(0.5,V.wallH,1),m,s*1.25,V.wallH/2,0);part(g,Box(2,0.45,1),m,0,V.wallH-0.22,0);
-  W.bars=new THREE.Group();g.add(W.bars);for(let i=0;i<8;i++)part(W.bars,Cyl(0.025,0.025,2.3,8),M.steel,-0.88+i*0.25,1.15,0);for(const y of [0.5,1.2,1.9])part(W.bars,Box(2,0.05,0.04),M.steel,0,y,0);
-  put(g,sign('5',0.5,0.5,'#4a2414',COL.torch,190),0,2.45,-0.52,0,Math.PI);
+  for(const s of [-1,1])part(g,Box(0.9,V.wallH,1),m,s*1.05,V.wallH/2,0);part(g,Box(1.2,0.5,1),m,0,V.wallH-0.25,0);
+  W.bars=new THREE.Group();g.add(W.bars);for(let i=0;i<8;i++)part(W.bars,Cyl(0.014,0.014,1.25,8),M.steel,-0.525+i*0.15,0.625,0);for(const y of [0.2,0.5,0.8,1.1])part(W.bars,Box(1.2,0.03,0.025),M.steel,0,y,0);
+  put(g,sign('5',0.3,0.3,'#4a2414',COL.torch,190),0,1.5,-0.52,0,Math.PI);
   part(world,new THREE.PlaneGeometry(70,24),tiled(M.floor,30,10),12,-0.02,26.9,-Math.PI/2).material.color.set('#6d6458')}
 // Kırılan taş ve süt damlaları (yalnızca görüntü).
 const bitGeo=new THREE.DodecahedronGeometry(0.6),dropGeo=new THREE.SphereGeometry(0.5,8,6);
-function bit(m,x,y,z,s){const o=new THREE.Mesh(m===M.milk?dropGeo:bitGeo,m);o.scale.set(s,s*(m===M.milk?1:0.75),s);o.position.set(x,y,z);o.v=new THREE.Vector3((x%1-0.5)*2.5,1.5+(x*7%1)*1.5,(z%1-0.5)*2.5);o.castShadow=true;o.life=1.4;world.add(o);W.bits.push(o);return o}
+function bit(m,x,y,z,s){const o=new THREE.Mesh(m===M.milk?dropGeo:bitGeo,m);o.scale.set(s,s*(m===M.milk?1:0.75),s);o.position.set(x,y,z);o.v=new THREE.Vector3((x%1-0.5)*1.4,0.8+(x*7%1)*0.9,(z%1-0.5)*1.4);o.castShadow=true;o.life=1.4;world.add(o);W.bits.push(o);return o}
 function updateBits(dt){W.bits=W.bits.filter(o=>{if(o.wait>0){o.wait-=dt;o.visible=o.wait<=0;return true}o.life-=dt;if(o.life<=0){world.remove(o);return false}
   o.v.y-=9*dt;o.position.addScaledVector(o.v,dt);if(o.position.y<o.scale.x/2){o.position.y=o.scale.x/2;o.v.set(0,0,0)}else o.rotation.x+=dt*6;return true})}
 
@@ -177,47 +164,53 @@ const at=(o,p)=>{o.position.set(U(p.x),o.position.y,U(p.y));return o};
 // Yalnızca görünen yüzler tek parça ağa yazılır; doku dünya koordinatından gelir, köşe kararması köşe renginde.
 function mesher(){const P0=[],N=[],T0=[],C=[],I=[];return {
   quad(p,u,v,n,uv,shade){const b=P0.length/3;[[0,0],[1,0],[1,1],[0,1]].forEach(([a,c])=>{const q=p.map((k,i)=>k+u[i]*a+v[i]*c);P0.push(...q);N.push(...n);T0.push(...uv(q));const s=shade(q);C.push(s,s,s)});I.push(b,b+1,b+2,b,b+2,b+3)},
+  dome(x,z,s){const y=W.tavan,b=P0.length/3,e=0.02;for(const [a,c] of [[0,0],[s,0],[s,s],[0,s]]){const X=x+a,Z=z+c,h=y(X,Z);P0.push(X,h,Z);const gx=(y(X+e,Z)-y(X-e,Z))/(2*e),gz=(y(X,Z+e)-y(X,Z-e))/(2*e),l=Math.hypot(gx,1,gz)||1;N.push(gx/l,-1/l,gz/l);T0.push((X+(Math.abs(gx)>1.2?h:0))/TS,(Z+(Math.abs(gz)>1.2?h:0))/TS);C.push(0.85,0.85,0.85)}I.push(b,b+1,b+2,b,b+2,b+3)},
   mesh(m){const g=new THREE.BufferGeometry();for(const [k,a,n] of [['position',P0,3],['normal',N,3],['uv',T0,2],['color',C,3]])g.setAttribute(k,new THREE.Float32BufferAttribute(a,n));g.setIndex(I);
     const o=new THREE.Mesh(g,m);o.castShadow=o.receiveShadow=true;o.userData.ownGeo=true;world.add(o);return o}}}
-const TS=2.3; // bir doku tekrarı kaç kare
+const TS=1.35; // bir doku tekrarı kaç kare
 const SIDES=[[0,1,x=>x,y=>y+1,[1,0,0]],[0,-1,x=>x+1,y=>y,[-1,0,0]],[1,0,x=>x+1,y=>y+1,[0,0,-1]],[-1,0,x=>x,y=>y,[0,0,1]]];
 const isWall=(x,y)=>tile(x,y)==='#'&&!inGate(x,y);
 const inGate=(x,y)=>lv===2&&y===14&&x>=20&&x<=22; // 3. bölümün büyük kapısı (yalnızca görüntüde açık)
 function build(){
-  if(W)W.girlMats.forEach(m=>m.dispose());
+  if(W&&W.kiz)W.kiz.traverse(o=>{if(o.isMesh)o.geometry.dispose()});
   world.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.own||o.userData.ownGeo)o.geometry.dispose();if(o.userData.own||o.userData.ownMat)o.material.dispose()});world.clear();
-  W={cracks:[],torches:[],jars:[],guards:[],girlMats:[],bits:[],trail:new Map(),dist:{},from:''};builtMap=map;eyeY=V.eye;hands.pour=0;
-  const roof=lv===0,H=V.wallH,walls=mesher(),floor=mesher(),ceil=mesher();
+  W={cracks:[],torches:[],jars:[],guards:[],girlMats:[],bits:[],trail:new Map(),dist:{},from:''};builtMap=map;
+  const roof=lv===0,H=W.H=roof?V.kemer[0]:V.wallH,walls=mesher(),floor=mesher(),ceil=mesher();
   const corner=(x,z)=>{let d=9;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const X=Math.floor(x)+a,Y=Math.floor(z)+b;if(isWall(X,Y))d=Math.min(d,Math.hypot(Math.max(X-x,0,x-X-1),Math.max(Y-z,0,z-Y-1)))}return 0.35+0.65*Math.min(1,d/0.45)};
   const cuts=[0,0.25,0.5,0.75];
+  // Kemerli tavan: yükseklik duvara uzaklıktan gelir; her odada kendiliğinden tonoz olur.
+  const uz=(x,z)=>{let d=9;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const X=Math.floor(x)+a,Y=Math.floor(z)+b;if(isWall(X,Y))d=Math.min(d,Math.hypot(Math.max(X-x,0,x-X-1),Math.max(Y-z,0,z-Y-1)))}return d};
+  W.tavan=(x,z)=>{if(!roof)return 9;const k=1-Math.min(1,uz(x,z)/1);return H+V.kemer[1]*Math.sqrt(1-k*k)};
   for(let y=0;y<map.length+(lv===2?1:0);y++)for(let x=0;x<map[0].length;x++){
     if(isWall(x,y)&&y<map.length)for(const [dx,dy,fx,fy,u] of SIDES){if(y+dy<0||y+dy>=map.length||x+dx<0||x+dx>=map[0].length){if(roof)continue}else if(isWall(x+dx,y+dy))continue;
-        for(const [lo,hi] of [[0,0.45],[0.45,H-0.5],[H-0.5,H]])walls.quad([fx(x),lo,fy(y)],u,[0,hi-lo,0],[dx,0,dy],q=>[(q[0]+q[2])/TS,q[1]/TS],q=>q[1]<0.01?0.35:q[1]>H-0.01?(roof?0.4:0.9):1)}
+        for(const [lo,hi] of [[0,0.22],[0.22,H-0.3],[H-0.3,H]])walls.quad([fx(x),lo,fy(y)],u,[0,hi-lo,0],[dx,0,dy],q=>[(q[0]+q[2])/TS,q[1]/TS],q=>q[1]<0.01?0.35:q[1]>H-0.01?0.85:1)}
     else if(y<map.length)for(const a of cuts)for(const b of cuts){
         floor.quad([x+a,0,y+b+0.25],[0.25,0,0],[0,0,-0.25],[0,1,0],q=>[q[0]/TS,-q[2]/TS],q=>corner(q[0],q[2]));
-        if(roof)ceil.quad([x+a,H,y+b],[0.25,0,0],[0,0,0.25],[0,-1,0],q=>[q[0]/TS,q[2]/TS],q=>corner(q[0],q[2])*0.8)}}
+        if(roof)ceil.dome(x+a,y+b,0.25)}}
   W.walls=walls.mesh(M.wall);W.floor=floor.mesh(M.floor);if(roof)ceil.mesh(M.wall);
   if(models.wall){W.walls.visible=false;useWallModel()}
   map.forEach((r,y)=>r.forEach((c,x)=>{if(c==='C')W.cracks.push(crack(x,y));if(c==='#'&&tile(x,y+1)==='.'&&x%5===2)W.torches.push(torch(x,y))}));
-  for(const j of jars){const o=at(make('jar'),j);o.scale.setScalar(1.3);part(o,Cyl(0.17,0.17,0.03),M.milk,0,0.57,0);world.add(o)}
-  W.key=at(make('key'),key);W.key.scale.setScalar(0.62);world.add(W.key);
-  W.door=new THREE.Group();W.door.position.set(U(door.x),0,13.93);W.door.rotation.y=Math.PI;W.door.scale.setScalar(1.45);
+  for(const j of jars){const o=at(make('jar'),j);o.scale.setScalar(0.62);part(o,Cyl(0.17,0.17,0.03),M.milk,0,0.57,0);world.add(o)}
+  W.key=at(make('key'),key);W.key.scale.setScalar(0.34);world.add(W.key);
+  W.door=new THREE.Group();W.door.position.set(U(door.x),0,13.93);W.door.rotation.y=Math.PI;W.door.scale.setScalar(0.95);
   if(lv<2){W.door.add(make('arch'));W.hinge=new THREE.Group();W.hinge.position.x=-0.4;const leaf=make('door');leaf.position.x=0.4;W.hinge.add(leaf);W.door.add(W.hinge);
     part(W.door,new THREE.PlaneGeometry(0.82,1.42),M.outside,0,0.71,-0.03).castShadow=false}
   else{W.hinge=new THREE.Group();gate()}
   world.add(W.door);
-  for(const gd of guards){const body=make('guard');body.scale.setScalar(models.guard?1:1.02);world.add(body);W.guards.push({body,beam:beam(),step:0})}
-  if(lv===1)hideZone();if(lv===2){W.cart=buildCart();W.cart.scale.setScalar(1.35);world.add(W.cart)}
+  for(const gd of guards){const body=make('guard');body.scale.setScalar(models.guard?0.46:0.44);world.add(body);W.guards.push({body,beam:beam(),step:0})}
+  if(lv===1)hideZone();if(lv===2){W.cart=buildCart();W.cart.scale.setScalar(0.68);world.add(W.cart)}
   dekor();
+  W.kiz=buildGirl('harput');world.add(W.kiz);W.kiz.rotation.y=Math.PI/2-look.yaw;W.golge=new THREE.Mesh(blobGeo,blobMat);W.golge.userData.noGlow=true;world.add(W.golge);kam.d=V.uzak;kam.pour=0;
   W.girlPos={x:P.x,y:P.y,step:0};moon.shadow.needsUpdate=true}
 function useWallModel(){const cells=[];map.forEach((r,y)=>r.forEach((c,x)=>{if(isWall(x,y))cells.push([x,y])}));models.wall.updateMatrixWorld(true);
   models.wall.traverse(o=>{if(!o.isMesh)return;const im=new THREE.InstancedMesh(o.geometry,o.material,cells.length),m=new THREE.Matrix4();im.castShadow=im.receiveShadow=true;im.frustumCulled=false;
     cells.forEach(([x,y],i)=>im.setMatrixAt(i,m.makeTranslation(x+0.5,0,y+0.5).multiply(o.matrixWorld)));world.add(im)})}
-const crackGeo=Box(1,V.wallH,1).translate(0,V.wallH/2,0);
+const crackGeo=Box(1,1.95,1).translate(0,0.975,0);
 {const p=crackGeo.attributes.position,u=crackGeo.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)/TS,p.getY(i)/TS)}
+const blobGeo=new THREE.PlaneGeometry(0.42,0.42).rotateX(-Math.PI/2).translate(0,0.008,0),blobMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=x.createRadialGradient(32,32,4,32,32,32);q.addColorStop(0,'rgba(0,0,0,.75)');q.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=q;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})()});
 const ZIG=[[[-0.12,2.45],[0.14,2.1],[-0.1,1.75],[0.12,1.35],[-0.16,0.95],[0.06,0.5],[-0.04,0]],[[0.14,2.1],[0.38,1.85]],[[-0.1,1.75],[-0.36,1.5],[-0.3,1.2]],[[0.12,1.35],[0.4,1.05],[0.34,0.75]],[[-0.16,0.95],[-0.42,0.6]]];
-function crack(x,y){const g=new THREE.Group();g.position.set(x+0.5,0,y+0.5);part(g,crackGeo,M.crackWall);
-  for(const [dx,dy] of SIDES){if(tile(x+dx,y+dy)!=='.')continue;const f=new THREE.Group();f.rotation.y=Math.atan2(dx,dy);g.add(f);
+function crack(x,y){const g=new THREE.Group();g.position.set(x+0.5,0,y+0.5);part(g,crackGeo,M.crackWall);const HK=W.H/2.6;
+  for(const [dx,dy] of SIDES){if(tile(x+dx,y+dy)!=='.')continue;const f=new THREE.Group();f.rotation.y=Math.atan2(dx,dy);f.scale.y=HK;g.add(f);
     for(const [n,q] of ZIG.entries()){const z=[q[0]];for(let i=1;i<q.length;i++)for(let k=1;k<=4;k++)z.push([q[i-1][0]+(q[i][0]-q[i-1][0])*k/4+(k<4?noise(i,k,n)*0.09-0.045:0),q[i-1][1]+(q[i][1]-q[i-1][1])*k/4+(k<4?noise(k,i,n)*0.07-0.035:0)]);
      for(let i=1;i<z.length;i++){const [a,b]=[z[i-1],z[i]];part(f,Box(Math.hypot(b[0]-a[0],b[1]-a[1])+0.006,(n?0.008:0.015)+noise(i,n)*0.01,0.012),M.milk,(a[0]+b[0])/2,(a[1]+b[1])/2,0.5,0,0,Math.atan2(b[1]-a[1],b[0]-a[0])).castShadow=false}}
     part(f,new THREE.CircleGeometry(0.2,20),M.milk,-0.04,0.012,0.58,-Math.PI/2).castShadow=false}
@@ -226,7 +219,7 @@ const flameTex=(()=>{const c=document.createElement('canvas');c.width=64;c.heigh
   const q=x.createRadialGradient(0,0,1,0,0,30);q.addColorStop(0,'#fff2c0');q.addColorStop(0.25,'#ffb040');q.addColorStop(0.6,'rgba(255,90,10,.55)');q.addColorStop(1,'rgba(255,50,0,0)');
   x.fillStyle=q;x.beginPath();x.moveTo(0,-41);x.quadraticCurveTo(30,-8,20,10);x.quadraticCurveTo(0,24,-20,10);x.quadraticCurveTo(-30,-8,0,-41);x.fill();const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
 const fire=new THREE.SpriteMaterial({map:flameTex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});glowExtra.add(fire);
-function torch(x,y){const g=new THREE.Group();g.position.set(x+0.5,1.55,y+1);
+function torch(x,y){const g=new THREE.Group();g.position.set(x+0.5,0.82,y+1);g.scale.setScalar(0.62);
   part(g,Cyl(0.045,0.028,0.5,10),M.darkWood,0,-0.05,0.13,0.35);part(g,Cyl(0.065,0.05,0.09,10),M.steel,0,0.17,0.21,0.35);part(g,Box(0.12,0.2,0.03),M.steel,0,-0.12,0.015);part(g,new THREE.TorusGeometry(0.05,0.012,6,12),M.steel,0,-0.1,0.1,Math.PI/2);
   const flame=new THREE.Sprite(fire);flame.center.set(0.5,0.25);flame.position.set(0,0.22,0.23);g.add(flame);world.add(g);return {x,y,g,flame,on:1}}
 
@@ -236,18 +229,18 @@ function dekor(){const links=[],bars=[],holes=[],frames=[],straw=[],merlons=[],d
   const add=(list,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx)=>{d.position.set(x,y,z);d.rotation.set(rx,ry,rz);d.scale.set(sx,sy,sz);f.updateMatrixWorld(true);list.push(d.matrixWorld.clone())};
   map.forEach((r,y)=>r.forEach((c,x)=>{
     if(!isWall(x,y)){if(c!=='.'||lv===2&&y>12)return;const near=SIDES.find(([a,b])=>isWall(x+a,y+b));f.position.set(x+0.5,0,y+0.5);f.rotation.y=0; // saman yığını
-      if(near&&noise(x,y,21)>(lv?0.94:0.84))for(let i=0;i<130;i++){const a=noise(i,x,y)*6.283,q=Math.sqrt(noise(i,y,x+3))*0.42;add(straw,near[0]*0.2+Math.cos(a)*q,0.012+(0.42-q)*0.3*noise(i,7),near[1]*0.2+Math.sin(a)*q,noise(i,1)*0.5-0.25,noise(i,2)*3.14,noise(i,3)*0.4-0.2,1,1,0.6+noise(i,4)*0.8)}return}
+      if(near&&noise(x,y,21)>(lv?0.94:0.84))for(let i=0;i<130;i++){const a=noise(i,x,y)*6.283,q=Math.sqrt(noise(i,y,x+3))*0.26;add(straw,near[0]*0.24+Math.cos(a)*q,0.006+(0.26-q)*0.25*noise(i,7),near[1]*0.24+Math.sin(a)*q,noise(i,1)*0.5-0.25,noise(i,2)*3.14,noise(i,3)*0.4-0.2,0.6,0.6,0.35+noise(i,4)*0.4)}return}
     let faces=0;for(const [a,b] of SIDES){if(tile(x+a,y+b)!=='.')continue;faces++;f.position.set(x+0.5+a*0.5,0,y+0.5+b*0.5);f.rotation.y=Math.atan2(a,b); // duvar yüzü: +Z dışarı
       if((b===1&&x%5===2)||Math.hypot(x+a-U(door.x),y+b-U(door.y))<2.5)continue;const n=noise(x+a*3,y+b*5,31);
-      if(n>0.86&&!lv){for(const s of [-0.18,0.2])for(let i=0,L=9+noise(x,s*9,2)*9|0;i<L;i++)add(links,s,2.2-i*0.062,0.05,0,i%2?1.57:0,0,1,1.35,1)}
-      else if(n<(lv?0.07:0.15)){add(holes,0,1.55,0.004);for(let i=0;i<5;i++)add(bars,-0.26+i*0.13,1.55,0.045,0,0,0,1,0.86,1);for(const h of [1.32,1.78])add(bars,0,h,0.05,0,0,1.5708,0.8,0.68,0.8);
-        for(const s of [-1,1]){add(frames,0,1.55+s*0.47,0.03,0,0,0,0.86,0.12,0.14);add(frames,s*0.38,1.55,0.03,0,0,0,0.1,0.84,0.14)}}}
-    if(lv&&(x+y)%2===0&&(faces||x===0||y===0||x===map[0].length-1||y===map.length-1)){f.position.set(x+0.5,0,y+0.5);f.rotation.y=0;add(merlons,0,V.wallH+0.22,0,0,0,0,0.62,0.44,0.62)}}));
+      if(n>0.86&&!lv){for(const s of [-0.18,0.2])for(let i=0,L=9+noise(x,s*9,2)*9|0;i<L;i++)add(links,s*0.6,1.2-i*0.034,0.028,0,i%2?1.57:0,0,0.55,0.74,0.55)}
+      else if(n<(lv?0.07:0.15)){const k=0.55,Y=0.85;add(holes,0,Y,0.004,0,0,0,k);for(let i=0;i<5;i++)add(bars,(-0.26+i*0.13)*k,Y,0.028,0,0,0,k,0.86*k,k);for(const h of [-0.23,0.23])add(bars,0,Y+h*k,0.03,0,0,1.5708,0.8*k,0.68*k,0.8*k);
+        for(const s of [-1,1]){add(frames,0,Y+s*0.47*k,0.02,0,0,0,0.86*k,0.12*k,0.08);add(frames,s*0.38*k,Y,0.02,0,0,0,0.1*k,0.84*k,0.08)}}}
+    if(lv&&(x+y)%2===0&&(faces||x===0||y===0||x===map[0].length-1||y===map.length-1)){f.position.set(x+0.5,0,y+0.5);f.rotation.y=0;add(merlons,0,V.wallH+0.13,0,0,0,0,0.55,0.26,0.55)}}));
   scatter(new THREE.TorusGeometry(0.026,0.007,5,10),M.steel,links,false);scatter(Cyl(0.016,0.016,1,6),M.steel,bars,false);scatter(new THREE.PlaneGeometry(0.7,0.86),M.hole,holes,false);
   scatter(Box(1,1,1),M.rubble,frames,false);scatter(Box(0.009,0.007,0.26),M.straw,straw,false);scatter(Box(1,1,1),M.crackWall,merlons)}
 // Havada süzülen toz: hep oyuncunun çevresinde.
 const DUST=170,dustPos=new Float32Array(DUST*3).map((_,i)=>noise(i,8)*(i%3===1?2.6:7));
-const dust=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:'#ffcf98',size:0.02,transparent:true,opacity:0.4,blending:THREE.AdditiveBlending,depthWrite:false,
+const dust=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:'#ffcf98',size:0.011,transparent:true,opacity:0.4,blending:THREE.AdditiveBlending,depthWrite:false,
   map:(()=>{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d'),q=x.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'#fff');q.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=q;x.fillRect(0,0,32,32);return new THREE.CanvasTexture(c)})()}));
 dust.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(DUST*3),3));dust.frustumCulled=false;dust.userData.noGlow=true;scene.add(dust);
 function updateDust(){const a=dust.geometry.attributes.position,c=camera.position,wrap=(v,o,s)=>o+((v-o)%s+s*1.5)%s-s/2;
@@ -259,67 +252,60 @@ const beamGeo=(()=>{const g=new THREE.ConeGeometry(Math.tan(CFG.fov*0.8),1,28,6,
 function beam(){const m=new THREE.Mesh(beamGeo,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0.1,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
   m.userData.noGlow=true;m.userData.ownMat=true;m.frustumCulled=false;world.add(m);return m}
 function updateLamps(){const order=guards.map((gd,i)=>[dist(gd,P),gd,W.guards[i]]).sort((a,b)=>a[0]-b[0]);
-  lamps.forEach((l,i)=>{const o=order[i];l.intensity=0;if(!o)return;const gd=o[1],c=Math.cos(gd.dir),s=Math.sin(gd.dir),x=U(gd.x)+c*0.52-s*-0.28,z=U(gd.y)+s*0.52+c*-0.28,hot=gd.alert>0;
-    l.position.set(x,0.8,z);l.target.position.set(x+c*3,0.45,z+s*3);l.color.set(hot?'#ff4a2a':'#ffb35c');l.intensity=V.lamp*(hot?1.3:1)*(0.95+0.05*Math.sin(clock*17+i));
-    const b=o[2].beam;let d=0;while(d<CFG.view&&!solid(gd.x+c*d,gd.y+s*d))d+=4;const L=Math.max(0.5,U(d)-0.5);b.position.set(x,0.8,z);b.rotation.set(0.1,Math.PI/2-gd.dir,0,'YXZ');b.scale.set(L,L*0.8,L);b.material.color.copy(l.color)})}
+  lamps.forEach((l,i)=>{const o=order[i];l.intensity=0;if(!o)return;const gd=o[1],c=Math.cos(gd.dir),s=Math.sin(gd.dir),x=U(gd.x)+c*0.23+s*0.123,z=U(gd.y)+s*0.23-c*0.123,hot=gd.alert>0;
+    l.position.set(x,0.34,z);l.target.position.set(x+c*3,0.2,z+s*3);l.color.set(hot?'#ff4a2a':'#ffb35c');l.intensity=V.lamp*(hot?1.3:1)*(0.95+0.05*Math.sin(clock*17+i));
+    const b=o[2].beam;let d=0;while(d<CFG.view&&!solid(gd.x+c*d,gd.y+s*d))d+=4;const L=Math.max(0.4,U(d)-0.2);b.position.set(x,0.34,z);b.rotation.set(0.04,Math.PI/2-gd.dir,0,'YXZ');b.scale.set(L,L*0.45,L);b.material.color.copy(l.color)})}
 
 // ---------- süt izleri ----------
-const puddleGeo=new THREE.CircleGeometry(U(11),28).rotateX(-Math.PI/2),printGeo=new THREE.CircleGeometry(U(4),14).rotateX(-Math.PI/2);
+const puddleGeo=new THREE.CircleGeometry(U(8),28).rotateX(-Math.PI/2),printGeo=new THREE.CircleGeometry(U(4),14).rotateX(-Math.PI/2);
 function updateTrail(){const live=new Set(trail);
   for(const [t,m] of W.trail)if(!live.has(t)){world.remove(m);m.material.dispose();W.trail.delete(t)}
   for(const t of trail){let m=W.trail.get(t);
     if(!m){m=new THREE.Mesh(t.puddle?puddleGeo:printGeo,M.milk.clone());m.material.transparent=true;m.position.set(U(t.x),0.02,U(t.y));m.userData.glow=true;m.receiveShadow=true;world.add(m);W.trail.set(t,m);
-      if(t.puddle){hands.pour=1;hands.spout.getWorldPosition(v1);const y=t.seep?1.2:0.02;for(let i=0;i<22;i++){const T1=0.28+i*0.014,b=bit(M.milk,v1.x,v1.y,v1.z,0.02+noise(i,4)*0.018);
+      if(t.puddle){kam.pour=1;W.kiz.agiz.getWorldPosition(v1);v1.x=U(P.x)+Math.cos(look.yaw)*0.2-Math.sin(look.yaw)*0.07;v1.z=U(P.y)+Math.sin(look.yaw)*0.2+Math.cos(look.yaw)*0.07;v1.y=0.45;const y=t.seep?0.5:0.02;for(let i=0;i<22;i++){const T1=0.28+i*0.014,b=bit(M.milk,v1.x,v1.y,v1.z,0.009+noise(i,4)*0.009);
         b.wait=i*0.016;b.v.set((U(t.x)-v1.x)/T1+noise(i,1)*0.3-0.15,(y-v1.y)/T1+4.5*T1,(U(t.y)-v1.z)/T1+noise(i,3)*0.3-0.15)}}}
     if(t.seep)m.scale.set(1.45,1,1.45);
     m.material.opacity=Math.max(0,Math.min(1,t.life/3))}}
 
-// ---------- kızın gözü ve elleri ----------
+// ---------- kız ve omuz kamerası ----------
 const clamp=THREE.MathUtils.clamp,v1=new THREE.Vector3(),v2=new THREE.Vector3();
-let eyeY=V.eye,bob=0,sway=0;
-const hands=new THREE.Group();hands.scale.setScalar(0.35);camera.add(hands);hands.pour=0; // küçük ve yakın: duvara batmaz
-{const arm=(x,ex,ey,s)=>{const a=new THREE.Group();hands.add(a);const d=new THREE.Vector3(x-ex,-0.36-ey,-0.75+0.1),l=d.length(),m=part(a,new THREE.CapsuleGeometry(0.075,l,6,14),M.dress,(x+ex)/2,(-0.36+ey)/2,-0.43);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());m.scale.y=0.9;part(a,Cyl(0.075,0.08,0.05),M.white,x-d.x*0.03,-0.36-d.y*0.03,-0.75-d.z*0.03).quaternion.copy(m.quaternion);
-    const h=new THREE.Group();h.position.set(x,-0.35,-0.8);a.add(h);part(h,Ball(0.07),M.skin).scale.set(0.95,0.75,1.15);
-    for(let i=0;i<4;i++)part(h,new THREE.CapsuleGeometry(0.017,0.07,4,8),M.skin,-s*(0.055),0.045-i*0.03,-0.045+i*0.006,0,0,Math.PI/2);part(h,new THREE.CapsuleGeometry(0.02,0.06,4,8),M.skin,-s*0.02,0.065,0.0,0.5,0,s*0.6);return a};
-  hands.right=arm(0.42,0.62,-0.75,1);hands.left=arm(0.13,-0.32,-0.8,-1);
-  const t=hands.bag=new THREE.Group();t.position.set(0.28,-0.33,-0.82);hands.add(t);const leather=mat('#7a4a28',{roughness:0.7}); // süt tulumu
-  part(t,Ball(0.15),leather,0.01,-0.01,0.05).scale.set(0.88,0.78,1.35);part(t,Cyl(0.035,0.06,0.12,12),leather,-0.03,0.1,-0.12,-0.7);
-  part(t,new THREE.TorusGeometry(0.04,0.012,6,14),M.sash,-0.03,0.135,-0.15,0.85);hands.milk=part(t,Cyl(0.034,0.034,0.02,12),M.white,-0.03,0.15,-0.165,-0.7);
-  for(let i=0;i<5;i++)part(t,Box(0.012,0.02,0.012),M.sash,0,0.121-Math.abs(i-2)*0.004,-0.05+i*0.035);
-  hands.spout=new THREE.Object3D();hands.spout.position.set(-0.03,0.17,-0.19);t.add(hands.spout);hands.traverse(o=>{o.castShadow=false;o.receiveShadow=false})}
-function updateEyes(dt){const s=W.girlPos,d=Math.hypot(P.x-s.x,P.y-s.y);s.x=P.x;s.y=P.y;const walk=d>0.05&&d<20;if(walk)bob+=d*0.105;sway+=((walk?1:0)-sway)*Math.min(1,dt*8);
-  const low=keys.ShiftLeft||keys.ShiftRight;eyeY+=((low?V.crouch:V.eye)-eyeY)*Math.min(1,dt*9);
-  const side=Math.sin(bob)*V.bob*0.6*sway,q=shake>0?0.03:0;
-  camera.position.set(U(P.x)-Math.sin(look.yaw)*side+(Math.random()-0.5)*q,eyeY+Math.abs(Math.cos(bob))*V.bob*sway+Math.sin(clock*1.7)*0.004+(Math.random()-0.5)*q,U(P.y)+Math.cos(look.yaw)*side);
-  camera.rotation.set(look.pitch,-look.yaw-Math.PI/2,Math.sin(bob)*0.004*sway,'YXZ');
-  hands.pour=Math.max(0,hands.pour-dt*1.5);const p=Math.sin(Math.min(1,hands.pour*1.25)*Math.PI*0.5)*(hands.pour>0?1:0);
-  hands.visible=true;hands.position.set(Math.sin(bob)*0.006*sway,-Math.abs(Math.cos(bob))*0.006*sway+p*0.03-(low?0.01:0),-p*0.025);hands.bag.rotation.set(-p*1.15,0,p*0.25);hands.bag.position.y=-0.33+p*0.07;hands.right.position.y=p*0.06;hands.left.position.y=-p*0.05;
-  hands.milk.visible=milk>0;camera.updateMatrixWorld()}
+const kam={d:V.uzak,pour:0,alcak:0};
+const bos=(x,z)=>free(x*T,z*T,2.6); // kamera noktası duvara en az bu kadar uzak
+function updateGirl(dt){const s=W.girlPos,b=W.kiz,dx=P.x-s.x,dy=P.y-s.y,d=Math.hypot(dx,dy),walk=d>0.03&&d<20;s.x=P.x;s.y=P.y;
+  const low=keys.ShiftLeft||keys.ShiftRight;kam.pour=Math.max(0,kam.pour-dt*1.1);
+  if(kam.pour>0.1)b.rotation.y=turn(b.rotation.y,Math.PI/2-look.yaw,1-Math.exp(-16*dt));else if(walk)b.rotation.y=turn(b.rotation.y,Math.atan2(dx,dy),1-Math.exp(-9*dt));
+  at(b,P);b.rotation.x=0;b.position.y=0;b.poz(0,false);b.canlandir(dt,walk?(low?0.5:1):0,walk?U(d)/V.boy*0.72:0,kam.pour>0.35?1:0);
+  kam.alcak+=((low&&walk?1:0)-kam.alcak)*Math.min(1,dt*6);b.scale.set(V.boy,V.boy*(1-kam.alcak*0.09),V.boy);W.golge.position.set(U(P.x),0,U(P.y))}
+function updateCam(dt){const c=Math.cos(look.yaw),s=Math.sin(look.yaw),x0=U(P.x),z0=U(P.y),y0=V.goz-kam.alcak*0.06,cp=Math.cos(look.pitch),sp=Math.sin(look.pitch);
+  let o=0;while(o<V.omuz&&bos(x0-s*(o+0.02),z0+c*(o+0.02)))o+=0.02; // omuz payı duvara dayanmasın
+  const px=x0-s*o,pz=z0+c*o;let d=0;while(d<V.uzak&&bos(px-c*cp*(d+0.02),pz-s*cp*(d+0.02))&&y0-sp*(d+0.02)>0.1&&y0-sp*(d+0.02)<W.tavan(px-c*cp*d,pz-s*cp*d)-0.1)d+=0.02;
+  kam.d=d<kam.d?d:kam.d+(d-kam.d)*Math.min(1,dt*4);kam.o=kam.o===undefined||o<kam.o?o:kam.o+(o-kam.o)*Math.min(1,dt*4);const q=shake>0?0.02:0;
+  camera.position.set(x0-s*kam.o-c*cp*kam.d+(Math.random()-0.5)*q,y0-sp*kam.d+(Math.random()-0.5)*q,z0+c*kam.o-s*cp*kam.d);
+  camera.rotation.set(look.pitch,-look.yaw-Math.PI/2,0,'YXZ');W.kiz.visible=kam.d>0.34;camera.updateMatrixWorld()}
 function updateWalls(dt){W.cracks=W.cracks.filter(c=>{if(map[c.y][c.x]==='C')return true;
-    if(!c.open){c.open=true;for(let i=0;i<40;i++)bit(M.rubble,c.x+noise(i,1),0.2+noise(i,2)*2.2,c.y+noise(i,3),0.03+noise(i,4)*0.09);for(let i=0;i<30;i++)bit(M.milk,c.x+noise(i,5),0.4+noise(i,7)*1.8,c.y+noise(i,6),0.03)}
+    if(!c.open){c.open=true;for(let i=0;i<40;i++)bit(M.rubble,c.x+noise(i,1),0.1+noise(i,2)*1.2,c.y+noise(i,3),0.02+noise(i,4)*0.06);for(let i=0;i<30;i++)bit(M.milk,c.x+noise(i,5),0.2+noise(i,7)*1,c.y+noise(i,6),0.014)}
     c.h-=dt*1.7;c.g.position.y=-(1-c.h)*V.wallH;c.g.rotation.z=(1-c.h)*0.06;if(c.h>0)return true;world.remove(c.g);return false})}
 
 // ---------- her kare ----------
 const turn=(from,to,k)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*k;
 let beatT=0;
 function updateActors(dt){
-  guards.forEach((gd,i)=>{const w=W.guards[i],b=w.body,d=w.x===undefined?0:Math.hypot(gd.x-w.x,gd.y-w.y);w.x=gd.x;w.y=gd.y;w.step+=d*0.16;
-    at(b,gd).rotation.y=turn(b.rotation.y,Math.PI/2-gd.dir,1-Math.exp(-14*dt));b.position.y=Math.abs(Math.sin(w.step))*0.025;if(b.legs){b.legs[0].rotation.x=Math.sin(w.step)*0.5;b.legs[1].rotation.x=-Math.sin(w.step)*0.5}});
+  guards.forEach((gd,i)=>{const w=W.guards[i],b=w.body,d=w.x===undefined?0:Math.hypot(gd.x-w.x,gd.y-w.y);w.x=gd.x;w.y=gd.y;w.step+=d*0.36;
+    at(b,gd).rotation.y=turn(b.rotation.y,Math.PI/2-gd.dir,1-Math.exp(-14*dt));b.position.y=Math.abs(Math.sin(w.step))*0.01;if(b.legs){b.legs[0].rotation.x=Math.sin(w.step)*0.5;b.legs[1].rotation.x=-Math.sin(w.step)*0.5}});
   updateLamps();
   const danger=Math.max(0,...guards.map(gd=>gd.alert))/CFG.detect;beatT-=dt; // kalp atışı
   if(state==='play'&&danger>0.02&&beatT<=0){beatT=0.75-0.4*danger;beep(58,0.13,'sine',0.35);setTimeout(()=>beep(48,0.16,'sine',0.28),130)}
-  W.key.visible=!hasKey;W.key.rotation.y=clock*1.2;W.key.position.y=0.68+Math.sin(clock*2)*0.04;
+  W.key.visible=!hasKey;W.key.rotation.y=clock*1.2;W.key.position.y=0.34+Math.sin(clock*2)*0.02;
   W.hinge.rotation.y+=((hasKey?-1.7:0)-W.hinge.rotation.y)*(1-Math.exp(-4*dt));if(W.cart)updateCart()}
 // Meşale ışığı yürüme uzaklığına göre açılır: duvarın arkasındaki oda ışık sızdırmaz.
 function walkMap(){const f=(P.x/T|0)+','+(P.y/T|0)+W.cracks.length;if(f===W.from)return;W.from=f;const d=W.dist={},q=[[P.x/T|0,P.y/T|0]];d[q[0]]=0;
   while(q.length){const c=q.shift();if(d[c]>13)continue;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=[c[0]+a,c[1]+b];if(!(n in d)&&tile(...n)==='.'){d[n]=d[c]+1;q.push(n)}}}}
 function updateTorches(dt){walkMap();
-  for(const t of W.torches){const f=t.f=Math.sin(clock*11+t.x)*0.5+Math.sin(clock*23+t.y*3)*0.5;t.flame.scale.set(0.24-f*0.02,0.5+f*0.06,1);t.d=W.dist[[t.x,t.y+1]]??99}
+  for(const t of W.torches){const f=t.f=Math.sin(clock*11+t.x)*0.5+Math.sin(clock*23+t.y*3)*0.5;t.flame.scale.set(0.27-f*0.02,0.55+f*0.07,1);t.d=W.dist[[t.x,t.y+1]]??99}
   const near=[...W.torches].sort((a,b)=>a.d-b.d),cutD=Math.min(11,(near[V.torchLights]||{d:11}).d);
   for(const t of W.torches){const want=near.indexOf(t)<V.torchLights?clamp((cutD-t.d)/2.5+0.25,0,1)*(t.d<=11?1:0):0;t.on+=(want-t.on)*Math.min(1,dt*3)}
-  setLights(near.slice(0,V.torchLights).map(t=>[t.x+0.5+t.f*0.02,1.85,t.y+1.38,V.torch*(1+t.f*0.13)*t.on]));
-  lantern.position.set(U(P.x),1.5,U(P.y))}
+  setLights(near.slice(0,V.torchLights).map(t=>[t.x+0.5+t.f*0.02,1.0,t.y+1.3,V.torch*(1+t.f*0.13)*t.on]));
+  lantern.position.set(U(P.x)-Math.cos(look.yaw)*0.75-Math.sin(look.yaw)*0.45,1.0,U(P.y)-Math.sin(look.yaw)*0.75+Math.cos(look.yaw)*0.45)}
 let quality=1,slow=0,frames=0;
 function resize(ms){if(ms){slow+=ms;if(++frames===90){if(slow/90>20&&quality>0.6)quality-=0.12;slow=frames=0}} // kare hızı düşerse çözünürlüğü azalt
   const w=canvas.clientWidth,h=canvas.clientHeight,r=Math.min(devicePixelRatio,V.maxPixel)*quality;
@@ -337,10 +323,10 @@ window.pick3d=()=>{if(state!=='play'||!W)return null;ray.setFromCamera(mid0,came
 // Bakılan nesnenin kutusu: [başlık, eylem]
 function lookingAt(){const dir=camera.getWorldDirection(v2),o=camera.position,best=[1e9,null];
   const test=(x,y,z,r,far,t)=>{v1.set(x-o.x,y-o.y,z-o.z);const a=v1.dot(dir),d=Math.sqrt(Math.max(0,v1.lengthSq()-a*a));if(a>0&&d<r&&a<far&&a<best[0]&&sees(P,{x:x*T,y:Math.min(z,13.7)*T})){best[0]=a;best[1]=t}};
-  for(const j of jars)test(U(j.x),0.45,U(j.y),0.45,3,['Süt küpü',milk>=CFG.maxMilk?'Tulum dolu':dist(P,j)<CFG.use?'Doldur [E]':'Yaklaş']);
-  if(!hasKey)test(U(key.x),0.9,U(key.y),0.45,4,['Anahtar',dist(P,key)<CFG.use?'Al [E]':'Yaklaş']);
-  if(!cart)test(U(door.x),1,U(door.y)+0.4,0.8,4,['Kapı',hasKey?'İçine yürü':'Kilitli: önce anahtarı bul']);
-  else test(U(door.x),0.9,U(door.y)+1.5,1.1,6,['At arabalı 5 numara',cart.wait>0?Math.ceil(cart.wait)+' sn sonra gelir':'Binmek için yaklaş']);
+  for(const j of jars)test(U(j.x),0.22,U(j.y),0.3,4,['Süt küpü',milk>=CFG.maxMilk?'Tulum dolu':dist(P,j)<CFG.use?'Doldur [E]':'Yaklaş']);
+  if(!hasKey)test(U(key.x),0.42,U(key.y),0.35,5,['Anahtar',dist(P,key)<CFG.use?'Al [E]':'Yaklaş']);
+  if(!cart)test(U(door.x),0.6,U(door.y)+0.4,0.7,5,['Kapı',hasKey?'İçine yürü':'Kilitli: önce anahtarı bul']);
+  else test(U(door.x),0.5,U(door.y)+1.2,0.9,7,['At arabalı 5 numara',cart.wait>0?Math.ceil(cart.wait)+' sn sonra gelir':'Binmek için yaklaş']);
   const m=pick3d();if(m&&tile(m.x/T,m.y/T)==='C'&&dist(P,m)<130)return ['Çatlak duvar',!milk?'Süt gerek: küpten doldur':dist(P,m)<=CFG.reach?'Süt dök [Sol tık]':'Yaklaş'];
   return best[1]}
 
@@ -396,7 +382,7 @@ function tiled(m,x,y){const c=m.clone();c.vertexColors=false;for(const k of ['ma
   castle.fl=[-3.7,-1.4,1.5,3.8].map(x=>{part(castle,Cyl(0.05,0.03,0.4,8),M.darkWood,x,1.2,-2.5,0.35);const f=part(castle,Ball(0.11),M.flame,x,1.5,-2.42);f.castShadow=false;return f});
   castle.mn=shapes.minaret();castle.mn.position.set(-7,0,-5.5);castle.mn.scale.setScalar(1.5);castle.add(castle.mn);
   const disc=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:COL.milk}));disc.position.set(9,9.5,-22);castle.add(disc);
-  castle.girl=buildGirl();castle.cart=buildCart();castle.add(castle.girl,castle.cart)}
+  castle.girl=buildGirl('harput');castle.cart=buildCart();castle.add(castle.girl,castle.cart)}
 { // Durak: uyuyakalma ve uyanış
   part(stop,new THREE.PlaneGeometry(60,4),tiled(M.floor,24,1.6),0,0,-0.5,-Math.PI/2).material.color.set('#9a97ac');
   part(stop,new THREE.PlaneGeometry(60,4),M.road,0,-0.06,3.4,-Math.PI/2);part(stop,Box(60,0.12,0.12),M.stoneDark,0,-0.02,1.5);for(let x=-14;x<15;x+=2)part(stop,Box(1,0.01,0.1),M.white,x,-0.045,3.2);
@@ -406,7 +392,7 @@ function tiled(m,x,y){const c=m.clone();c.vertexColors=false;for(const k of ['ma
   const p=stopSign();p.position.set(2.7,0,0.4);p.scale.setScalar(1.35);stop.add(p);
   for(let i=0;i<9;i++){const h=2+noise(i,3)*3,x=-13+i*3.3;part(stop,Box(2.4,h,1),M.leaf,x,h/2,-8);
     for(let k=0;k<6;k++)if(noise(i,k)>0.55)put(stop,new THREE.Mesh(new THREE.PlaneGeometry(0.22,0.3),new THREE.MeshBasicMaterial({color:'#8f6a35'})),x-0.7+(k%3)*0.7,h-0.6-(k>2?0.8:0),-7.48)}
-  stop.girl=buildGirl();stop.bus=buildBus();stop.add(stop.girl,stop.bus)}
+  stop.girl=buildGirl('okul');stop.bus=buildBus();stop.add(stop.girl,stop.bus)}
 {const pos=[];for(let i=0;i<260;i++)pos.push(noise(i,1)*70-35,4+noise(i,2)*22,-24-noise(i,3)*4);
   const geo=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(pos,3)),m=new THREE.PointsMaterial({color:COL.milk,size:0.09});
   for(const s of [castle,stop]){const p=new THREE.Points(geo,m);p.userData.noGlow=true;s.add(p)}}
@@ -414,17 +400,19 @@ const aim=(x,y,z,tx,ty,tz)=>{camera.position.set(x,y,z);camera.lookAt(tx,ty,tz);
 function drawCastle(){const won=state==='won',c=castle.cart,b=castle.girl,x=won?-3+winT*1.5:1.9;mood(won?0.75:0,0,0,-4,12,9);
   setLights(castle.fl.map((f,i)=>{const k=Math.sin(clock*11+i*2)*0.5+Math.sin(clock*23+i)*0.5;f.scale.set(1,1.5+k*0.25,1);return [f.position.x,1.6,-2,6*(1+k*0.12)]}));
   lantern.position.set(won?x+0.5:-0.5,1.1,3.9);c.position.set(x,won?Math.abs(Math.sin(winT*9))*0.02:0,won?1.2:0.9);c.rotation.y=won?0:0.12;rollCart(c,won?winT*1.5:0);pose(b,0,won);
-  if(won){b.position.set(x+0.08,0.55+c.position.y,1.3);b.rotation.set(0,1.15,0);b.scale.setScalar(1)}else{b.position.set(-0.75,Math.abs(Math.sin(clock*1.6))*0.015,2.3);b.rotation.set(0,0.3+Math.sin(clock*0.7)*0.15,0);b.scale.setScalar(1.15)}
+  if(won){b.position.set(x-0.02,0.08+c.position.y,1.25);b.rotation.set(0,1.45,0);b.scale.setScalar(0.62)}else{b.position.set(-0.75,Math.abs(Math.sin(clock*1.6))*0.015,2.3);b.rotation.set(0,0.3+Math.sin(clock*0.7)*0.15,0);b.scale.setScalar(0.72);b.canlandir(0.016)}
   if(won)aim(x*0.8,1.9,7,x*0.8,1.1,0);else aim(Math.sin(clock*0.2)*0.25,1.7,7.6,0,0.85,0)}
 function drawStop(){const won=state==='won',t=won?winT:storyT,b=stop.girl,up=won?ramp(t,WIN.bus,WIN.bus+1):0;mood(won?0.9:0,0,0,6,12,9);
   setLights([[-1,2,-0.5,5,'#ffd9a0'],[2.7,2.6,1,4,'#ffd9a0'],[1,2,-0.5,3,'#ffd9a0']]);lantern.position.set(0,1.3,0.8);
   const sleepy=won?1-ramp(t,WIN.stop+0.5,WIN.stop+1.4):t<STORY.nod?0:Math.max(ramp(t,STORY.nod,STORY.shut-1)*0.8,0)+0.2*Math.abs(Math.sin(t*2));
-  pose(b,Math.min(1,sleepy),up<0.5);b.position.set(0.2+up*0.5,up<0.5?0.36:0,-0.9+up*1.5);b.rotation.set(0,up*-0.9,0);b.scale.setScalar(1.15);
+  pose(b,Math.min(1,sleepy),up<0.5);b.position.set(0.2+up*0.5,up<0.5?-0.2:0,-0.95+up*1.55);if(up>0){b.canlandir(0.016,up<1?1:0,up<1?0.02:0);pose(b,Math.min(1,sleepy),up<0.5)}b.rotation.set(0,up*-0.9,0);b.scale.setScalar(0.7);
   stop.bus.visible=won;stop.bus.position.set(-11+ramp(t,WIN.bus,WIN.text)*8.2,-0.05,2.9);
   if(won)aim(0,2,8.6,-0.6,1.15,0);else{const k=ramp(t,0,STORY.shut);aim(0.4-k*0.2,1.5,6-k*2.8,0.1,1.05-k*0.05,-0.9)}}
-// Zindanda uyanış: kızın gözünden; yerde tavana bakar, sonra doğrulur.
-function wakeUp(){const t=storyT,k=ramp(t,STORY.open+0.2,STORY.legend+0.4);hands.visible=k>0.95;
-  camera.position.set(U(P.x),0.22+(V.eye-0.22)*k,U(P.y));camera.rotation.set(1.15*(1-k)+Math.sin(k*Math.PI)*-0.25,-look.yaw-Math.PI/2+(1-k)*0.5,(1-k)*0.45,'YXZ');camera.updateMatrixWorld()}
+// Zindanda uyanış: yerde yatar, gözünü açar, doğrulur; kamera omzunun arkasına geçer.
+function wakeUp(){const t=storyT,b=W.kiz,up=ramp(t,STORY.open+0.4,STORY.legend-0.2),k=ramp(t,STORY.legend-0.6,STORY.legend+1.6),x=U(P.x),z=U(P.y);
+  b.rotation.set(-Math.PI/2*(1-up),Math.PI/2-look.yaw,0);b.position.y=0.06*(1-up);b.poz(1-ramp(t,STORY.wake+1.2,STORY.open+0.4),false);b.visible=true;
+  v1.copy(camera.position);const a=(1-k)*2.5,e=0.55+0.25*(1-k);v2.set(x+Math.cos(look.yaw+Math.PI-a)*1.5,e,z+Math.sin(look.yaw+Math.PI-a)*1.5);
+  const q=camera.quaternion.clone();camera.position.copy(v2);camera.lookAt(x,0.12+0.35*up,z);camera.position.lerp(v1,k);camera.quaternion.slerp(q,k);camera.updateMatrixWorld()}
 
 window.drawScene=()=>{}; // menü/final arka planını artık 3D sahne çiziyor
 // ---------- gece göğü (2. ve 3. bölüm) ----------
@@ -442,12 +430,12 @@ function updateSky(dawn){outdoors.position.set(U(P.x),0,U(P.y));dome.material.co
 let lastT=0;
 window.draw=()=>{const now=performance.now(),dt=Math.min(0.05,(now-lastT)/1000);lastT=now;resize(state==='play'?dt*1000:0);
   castle.visible=state==='menu'||(state==='won'&&winT<WIN.stop);stop.visible=(state==='story'&&storyT<STORY.wake)||(state==='won'&&winT>=WIN.stop);world.visible=!castle.visible&&!stop.visible;
-  dust.visible=world.visible;if(!world.visible){lens(38);hands.visible=false;outdoors.visible=false;lamps.forEach(l=>l.intensity=0);lantern.intensity=1.6;moon.shadow.needsUpdate=true;castle.visible?drawCastle():drawStop()}
-  else{if(builtMap!==map)build();lens(V.fov);lantern.intensity=lv?1.1:1.7;const dawn=lv===2?0.25+0.75*(1-timeLeft/CFG.time):0;
+  dust.visible=world.visible;if(!world.visible){lens(38);outdoors.visible=false;lamps.forEach(l=>l.intensity=0);lantern.intensity=1.6;moon.shadow.needsUpdate=true;castle.visible?drawCastle():drawStop()}
+  else{if(builtMap!==map)build();lens(V.fov);lantern.intensity=lv?0.7:0.9;const dawn=lv===2?0.25+0.75*(1-timeLeft/CFG.time):0;
     if(lv===0){mood(0,12,7,-9,18,-7,0.15,0.075);moon.intensity=0;sky.intensity=V.ambient*3.4}
     else{mood(dawn,12.5,7.5,lv===1?-12:-9,16,lv===1?6.5:-7,1,0.028);moon.shadow.needsUpdate=(frame=(frame+1)%3)===0}
     outdoors.visible=lv>0;if(lv)updateSky(dawn);
-    updateWalls(dt);updateActors(dt);updateTrail();updateBits(dt);updateEyes(dt);updateTorches(dt);updateDust();if(state==='story')wakeUp()}
+    updateWalls(dt);updateActors(dt);updateTrail();updateBits(dt);updateGirl(dt);updateCam(dt);updateTorches(dt);updateDust();if(state==='story')wakeUp()}
   render();g.clearRect(0,0,800,480);if(!drawIntro())drawHud()};
 loadModels();
 })();
