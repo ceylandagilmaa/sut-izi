@@ -1,25 +1,130 @@
-// C: ses, menü, hikâye ve bitiş ekranları
-let ac;function beep(f,d=0.1,type='triangle',v=0.08){try{ac=ac||new AudioContext();const o=ac.createOscillator(),a=ac.createGain();
-  o.type=type;o.frequency.value=f*(0.95+Math.random()*0.1);a.gain.setValueAtTime(v,ac.currentTime);a.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);
-  o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
-function drawIntro(){
-  if(state==='menu'){drawScene();
-    text('SÜT İZİ',400,108,70);text('Harput Kalesi’nden Kaçış',400,146,24,COL.torch);
-    text('1122 · Gün doğmadan üç anahtarı bul',400,168,16,'#b9b8c8');
-    text('WASD yürü · Shift sessiz · Sol tık süt dök · E al/doldur · R yeniden · P duraklat',400,444,14,'#b9b8c8');
-    text('Başlamak için tıkla',400,416,22,COL.torch);text('Hikâye kurgudur.',400,468,11,COL.stone);return true}
-  if(state==='story'){drawScene();g.fillStyle='rgba(5,6,16,.82)';g.fillRect(0,0,800,480);
-    ['Fırat Üniversitesi durağı. 5 numara yine gecikti.','Beklerken gözlerin kapandı...','',
-     'Uyandığında Harput Kalesi’nin zindanındasın.','Yıl 1122.'].forEach((t,i)=>text(t,400,160+i*36,20));
-    text('Devam etmek için tıkla',400,400,18,COL.torch);return true}
-  return false}
-function drawEnd(){
-  if(state==='play')return;
-  if(state==='won'){drawScene();g.fillStyle='rgba(5,6,16,.78)';g.fillRect(0,0,800,480);
-    text('KAÇTIN!',400,130,56,COL.torch);text('Durakta uyandın. 5 numara nihayet gelmiş.',400,175,20);
-    ['Süt Kalesi efsanesi','Su kıt, süt boldu; kalenin harcı sütle karıldı.','O yüzden taşları sütü hâlâ tanır.']
-      .forEach((t,i)=>text(t,400,240+i*30,i?17:21,i?COL.milk:COL.torch));
-    text('Kalan süre: '+Math.ceil(timeLeft)+' sn · Tekrar için tıkla',400,400,16);return}
-  g.fillStyle='rgba(5,6,16,.86)';g.fillRect(0,0,800,480);
-  if(state==='lost'){text('5 numarayı kaçırdın.',400,200,36,COL.guard);text(msg,400,240,18);text('Sonrakini bekle: R veya tık',400,290,18,COL.torch)}
-  else text('DURAKLATILDI (P)',400,240,32)}
+// ui.js — Ekran akışı, başlangıç rüya sahnesi, HUD, V numara uyarısı, kazanma/kaybetme ekranları
+
+window.UI = (() => {
+  const $ = id => document.getElementById(id);
+
+  function setActiveScreen(name) {
+    ['titleScreen', 'chapterScreen', 'howScreen', 'pauseScreen', 'loseScreen', 'winScreen'].forEach(id => {
+      const el = $(id);
+      if (el) el.classList.toggle('hidden', id !== name);
+    });
+    const hud = $('hud');
+    if (hud) hud.classList.toggle('hidden', name !== null);
+  }
+
+  function showChapter(level) {
+    $('chapTag').textContent = level.tag;
+    $('chapTitle').textContent = level.title;
+    $('chapQuote').textContent = level.quote;
+    $('chapLore').textContent = level.lore;
+    setActiveScreen('chapterScreen');
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function updateHUD(state) {
+    $('hudLevel').textContent = state.level.shortName;
+
+    // Anahtar göstergesi
+    const keysEl = $('hudKeys');
+    const gotCount = state.keysCollectedTotal;
+    keysEl.innerHTML = [0, 1, 2].map(i => `<span class="keyPip ${i < gotCount ? 'got' : ''}"></span>`).join('');
+
+    // Süt hakkı (en fazla 3)
+    const milkEl = $('hudMilk');
+    milkEl.innerHTML = [0, 1, 2].map(i => `<span class="milkPip ${i < state.player.milk ? 'full' : ''}"></span>`).join('');
+
+    // Zamanlayıcı
+    const tEl = $('hudTimer');
+    tEl.textContent = formatTime(state.timeLeft);
+    tEl.classList.toggle('warn', state.timeLeft <= 90 && state.timeLeft > 40);
+    tEl.classList.toggle('crit', state.timeLeft <= 40);
+
+    // Ayaklarda süt izi & gölge gizlenme rozetleri
+    $('wetBadge').classList.toggle('hidden', state.player.wetSteps <= 0);
+    $('shadowBadge').classList.toggle('hidden', !state.inShadow);
+
+    // V At Arabası durumu (Bölüm 3)
+    const vEl = $('vCartBanner');
+    if (state.vCart && state.vCart.active) {
+      vEl.classList.remove('hidden');
+      if (state.vCart.state === 'arrived') {
+        vEl.classList.add('arrived');
+        vEl.textContent = 'V NUMARA GELDİ — AT ARABASINA BİN (E)';
+      } else if (state.vCart.delayedFlash > 0) {
+        vEl.classList.remove('arrived');
+        vEl.textContent = `V numara: Gecikiyor… (${Math.ceil(state.vCart.eta)} sn)`;
+      } else {
+        vEl.classList.remove('arrived');
+        vEl.textContent = `V numara yaklaşıyor: ${Math.ceil(state.vCart.eta)} sn`;
+      }
+    } else {
+      vEl.classList.add('hidden');
+    }
+
+    // Bağlam ipucu
+    const promptEl = $('contextPrompt');
+    if (state.contextHint) {
+      promptEl.textContent = state.contextHint;
+      promptEl.classList.remove('hidden');
+    } else {
+      promptEl.classList.add('hidden');
+    }
+
+    // Kısa mesaj (toast)
+    const toastEl = $('toastMsg');
+    if (state.toastTimer > 0 && state.toastText) {
+      toastEl.textContent = state.toastText;
+      toastEl.classList.remove('hidden');
+    } else {
+      toastEl.classList.add('hidden');
+    }
+  }
+
+  function showLose(reasonText, subText) {
+    $('loseReason').textContent = reasonText;
+    $('loseSub').textContent = subText;
+    setActiveScreen('loseScreen');
+  }
+
+  function showWin(elapsedSec, footprintsCount) {
+    $('statTime').textContent = formatTime(elapsedSec);
+    $('statKeys').textContent = '3/3';
+    $('statPrints').textContent = String(footprintsCount);
+    setActiveScreen('winScreen');
+  }
+
+  function bindButtons(handlers) {
+    $('playBtn').addEventListener('click', handlers.onStart);
+    $('howBtn').addEventListener('click', () => setActiveScreen('howScreen'));
+    $('closeHowBtn').addEventListener('click', () => setActiveScreen('titleScreen'));
+    $('chapterScreen').addEventListener('click', handlers.onAdvanceChapter);
+    $('pauseBtn').addEventListener('click', handlers.onTogglePause);
+    $('resumeBtn').addEventListener('click', handlers.onTogglePause);
+    $('restartBtn').addEventListener('click', handlers.onRestartLevel);
+    $('pauseRestartBtn').addEventListener('click', handlers.onRestartLevel);
+    $('pauseMenuBtn').addEventListener('click', handlers.onGoMenu);
+    $('retryBtn').addEventListener('click', handlers.onRestartLevel);
+    $('loseMenuBtn').addEventListener('click', handlers.onGoMenu);
+    $('playAgainBtn').addEventListener('click', handlers.onStart);
+    $('winMenuBtn').addEventListener('click', handlers.onGoMenu);
+    $('muteBtn').addEventListener('click', () => {
+      const muted = handlers.onToggleMute();
+      $('muteBtn').textContent = muted ? 'Ses: Kapalı' : 'Ses: Açık';
+    });
+  }
+
+  return {
+    setActiveScreen,
+    showChapter,
+    updateHUD,
+    showLose,
+    showWin,
+    bindButtons
+  };
+})();
