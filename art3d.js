@@ -3,22 +3,35 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneModel} from 'three/addons/utils/SkeletonUtils.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 
 // ---------- ayarlar ----------
 const V={levels:[0],          // 3D çizilen bölümler; diğerleri art.js ile 2D kalır
   wallH:0.95,lowH:0.28,       // duvar boyu / oyuncunun önündeki duvarın alçalmış boyu
-  fov:38,pitch:60,distance:14.5,follow:5};
+  fov:38,pitch:60,distance:14.5,follow:5,
+  exposure:1.15,moon:1.5,ambient:0.55,torch:7,torchLights:8,bloom:0.45};
 
 const canvas=document.getElementById('c3d');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+const renderer=new THREE.WebGLRenderer({canvas});
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=V.exposure;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#05060f');
 const camera=new THREE.PerspectiveCamera(V.fov,5/3,0.1,60);
 const world=new THREE.Group();scene.add(world); // bölüm değişince baştan kurulan her şey
 const U=v=>v/T;
 
 // ---------- ışık ----------
-scene.add(new THREE.HemisphereLight('#9fb0ff','#2a2433',1.6));
-const moon=new THREE.DirectionalLight('#b9c8ff',2);moon.position.set(4,16,-2);scene.add(moon,moon.target);
+scene.add(new THREE.HemisphereLight('#8c9ad6','#1c1826',V.ambient));
+const moon=new THREE.DirectionalLight('#b4c4ff',V.moon);scene.add(moon,moon.target); // ay: gölgeyi yalnızca o düşürür
+moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);moon.shadow.radius=4;moon.shadow.bias=-0.0005;moon.shadow.normalBias=0.03;
+Object.assign(moon.shadow.camera,{left:-16,right:16,top:12,bottom:-12,near:1,far:45});
+// Oyuncuya en yakın meşaleleri aydınlatan sabit sayıda ışık (sayı değişirse gölgelendirici yeniden derlenir).
+const torchPool=Array.from({length:V.torchLights},()=>{const l=new THREE.PointLight('#ff8a2b',0,5.5,1.6);scene.add(l);return l});
+const lantern=new THREE.PointLight('#ffd9b0',1.6,4.5,1.4);scene.add(lantern); // oyuncunun çevresi hep seçilsin
 
 // ---------- malzemeler ----------
 const mat=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:0.85,...o});
@@ -32,9 +45,9 @@ const floorTex=stoneTexture(x=>{x.fillStyle='#8f93a8';x.fillRect(0,0,128,128);x.
   for(let i=0;i<60;i++){x.fillStyle=`rgba(70,74,100,${noise(i,5)*0.3})`;x.fillRect(noise(i,1)*122,noise(i,2)*122,4,3)}});
 const M={wall:mat('#ffffff',{map:wallTex}),floor:mat('#ffffff',{map:floorTex,roughness:0.95}),
   crackWall:mat('#d9d2c4',{map:wallTex}),
-  milk:mat(COL.milk,{emissive:COL.milk,emissiveIntensity:0.55,roughness:0.4}),
+  milk:mat(COL.milk,{emissive:COL.milk,emissiveIntensity:0.3,roughness:0.4}),
   gold:mat(COL.torch,{emissive:COL.torch,emissiveIntensity:0.9,metalness:0.3,roughness:0.4}),
-  flame:new THREE.MeshBasicMaterial({color:'#ff9a2e'}),
+  flame:new THREE.MeshBasicMaterial({color:'#ff6a12'}),
   wood:mat('#6b4322'),darkWood:mat('#4a2f16'),clay:mat('#9a5c2c'),iron:mat('#9a9aa6',{metalness:0.6,roughness:0.45}),
   dress:mat('#2f8f83'),white:mat(COL.milk),sash:mat(COL.torch),skin:mat('#f2c9a0'),hair:mat('#4a2414'),
   ribbon:mat(COL.guard),guard:mat(COL.guard),dark:mat('#221a22'),stoneDark:mat('#77747f')};
@@ -76,7 +89,8 @@ async function loadModels(){const loader=new GLTFLoader();
     try{if(!(await fetch(url,{method:'HEAD'})).ok)return;
       const obj=(await loader.loadAsync(url)).scene,s=new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
       models[name]=name==='wall'?fit(obj,1/s.x,V.wallH/s.y,1/s.z):fit(obj,HEIGHT[name]/s.y);
-      models[name].traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})}
+      models[name].traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+      if(name==='key')models.key.traverse(o=>{if(o.isMesh)o.userData.glow=true})}
     catch(e){console.warn(url+' açılamadı, basit şekil kullanılıyor',e)}}));
   builtMap=null}
 const make=name=>models[name]?cloneModel(models[name]):shapes[name]();
@@ -98,11 +112,11 @@ function build(){
     if(c==='#'&&y>0&&tile(x,y+1)==='.'&&x%5===2)W.torches.push(torch(x,y))}));
   // zemin
   const fl=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),M.floor,floors.length),col=new THREE.Color();
-  floors.forEach(([x,y],i)=>{fl.setMatrixAt(i,m4.makeTranslation(x+0.5,0,y+0.5));fl.setColorAt(i,col.setHSL(0.63,0.3,0.36+noise(x,y)*0.1))});
+  floors.forEach(([x,y],i)=>{fl.setMatrixAt(i,m4.makeTranslation(x+0.5,0,y+0.5));fl.setColorAt(i,col.setHSL(0.65,0.1,0.3+noise(x,y)*0.08))});
   fl.receiveShadow=true;world.add(fl);W.floor=fl;
   // duvarlar
   for(const p of wallParts()){const im=new THREE.InstancedMesh(p.geo,p.material,W.walls.length);im.castShadow=im.receiveShadow=true;im.frustumCulled=false;
-    W.walls.forEach((w,i)=>{im.setMatrixAt(i,m4.makeTranslation(w.x+0.5,0,w.y+0.5));im.setColorAt(i,col.setHSL(0.68,0.08,0.42+noise(w.x,w.y,1)*0.14))});
+    W.walls.forEach((w,i)=>{im.setMatrixAt(i,m4.makeTranslation(w.x+0.5,0,w.y+0.5));im.setColorAt(i,col.setHSL(0.68,0.05,0.42+noise(w.x,w.y,1)*0.14))});
     im.computeBoundingSphere();world.add(im);W.wallMeshes.push(im)}
   // eşyalar
   for(const j of jars){const o=at(make('jar'),j);part(o,Cyl(0.17,0.17,0.03),M.milk,0,0.57,0);world.add(o)}
@@ -112,6 +126,7 @@ function build(){
   // karakterler
   W.girl=buildGirl();world.add(W.girl);W.girlPos={x:P.x,y:P.y,step:0};
   for(const gd of guards){const body=make('guard');world.add(body);W.guards.push({body,cone:cone()})}
+  moon.target.position.set(map[0].length/2,0,map.length/2);moon.position.copy(moon.target.position).add(v1.set(-9,18,-7));
   camTarget.copy(wantedTarget())}
 function crack(x,y){const g=new THREE.Group();g.position.set(x+0.5,0,y+0.5);part(g,wallGeo,M.crackWall);
   const line=(pts,lift)=>{for(let i=1;i<pts.length;i++){const [a,b]=[pts[i-1],pts[i]],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -142,7 +157,7 @@ const puddleGeo=new THREE.CircleGeometry(U(11),28).rotateX(-Math.PI/2),printGeo=
 function updateTrail(){const live=new Set(trail);
   for(const [t,m] of W.trail)if(!live.has(t)){world.remove(m);m.material.dispose();W.trail.delete(t)}
   for(const t of trail){let m=W.trail.get(t);
-    if(!m){m=new THREE.Mesh(t.puddle?puddleGeo:printGeo,M.milk.clone());m.material.transparent=true;m.position.set(U(t.x),0.02,U(t.y));world.add(m);W.trail.set(t,m)}
+    if(!m){m=new THREE.Mesh(t.puddle?puddleGeo:printGeo,M.milk.clone());m.material.transparent=true;m.position.set(U(t.x),0.02,U(t.y));m.userData.glow=true;m.receiveShadow=true;world.add(m);W.trail.set(t,m)}
     m.material.opacity=Math.max(0,Math.min(1,t.life/3))}}
 
 // ---------- kamera ----------
@@ -172,9 +187,14 @@ function updateActors(dt){const s=W.girlPos,dx=P.x-s.x,dy=P.y-s.y,d=Math.hypot(d
     w.body.position.y=Math.abs(Math.sin(clock*5))*0.03;updateCone(w.cone,gd)});
   W.key.visible=!hasKey;W.key.rotation.y=clock*1.6;W.key.position.y=0.1+Math.sin(clock*2.5)*0.05;
   W.hinge.rotation.y+=((hasKey?-1.9:0)-W.hinge.rotation.y)*(1-Math.exp(-5*dt))}
-function updateTorches(){for(const t of W.torches){const f=Math.sin(clock*11+t.x)*0.5+Math.sin(clock*23+t.y*3)*0.5;t.flame.scale.set(1-f*0.08,1.5+f*0.25,1-f*0.08)}}
+function updateTorches(){for(const t of W.torches){const f=Math.sin(clock*11+t.x)*0.5+Math.sin(clock*23+t.y*3)*0.5;t.flame.scale.set(1-f*0.08,1.5+f*0.25,1-f*0.08);t.f=f;t.d=Math.hypot(t.x+0.5-U(P.x),t.y+1-U(P.y))}
+  const near=[...W.torches].sort((a,b)=>a.d-b.d);
+  torchPool.forEach((l,i)=>{const t=near[i];if(!t){l.intensity=0;return}
+    l.position.set(t.x+0.5,0.95*t.g.scale.y+0.1,t.y+1.3);l.intensity=V.torch*(1+t.f*0.12)*(1-THREE.MathUtils.smoothstep(t.d,8.5,11.5))});
+  lantern.position.set(U(P.x),1.5,U(P.y)+0.3)}
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight,r=Math.min(devicePixelRatio,2);
-  if(renderer.getPixelRatio()!==r||canvas.width!==Math.floor(w*r)||canvas.height!==Math.floor(h*r)){renderer.setPixelRatio(r);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}}
+  if(renderer.getPixelRatio()!==r||canvas.width!==Math.floor(w*r)||canvas.height!==Math.floor(h*r)){renderer.setPixelRatio(r);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+    for(const c of [glow,final]){c.setPixelRatio(r);c.setSize(w,h)}}}
 
 // ---------- tıklama: ekran noktası → oyun noktası ----------
 const ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
@@ -195,13 +215,28 @@ function drawHud(){g.clearRect(0,0,800,480);
   const s=Math.ceil(timeLeft);text('Şafağa '+(s/60|0)+':'+String(s%60).padStart(2,'0'),790,20,15,s<60?COL.guard:COL.milk,'right');
   if(msgT>0&&state==='play'){g.fillStyle='rgba(8,10,25,.85)';g.fillRect(90,448,620,28);text(msg,400,467,14)}
   drawEnd()}
-function render(){renderer.render(scene,camera)}
+
+// ---------- parlama: yalnızca süt, anahtar ve meşale ----------
+// Sahne bir kez de "parlayanlar dışında her şey siyah" çizilir; bloom yalnızca o görüntüden alınır.
+const target=()=>new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4});
+const glow=new EffectComposer(renderer,target());glow.renderToScreen=false;
+const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),V.bloom,0.5,0);glow.addPass(new RenderPass(scene,camera));glow.addPass(bloom);
+const final=new EffectComposer(renderer,target());final.addPass(new RenderPass(scene,camera));
+const mix=new ShaderPass(new THREE.ShaderMaterial({uniforms:{base:{value:null},glow:{value:null}},
+  vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform sampler2D base,glow;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(base,u).rgb+texture2D(glow,u).rgb,1.);}'}),'base');
+final.addPass(mix);final.addPass(new OutputPass());
+const black=new THREE.MeshBasicMaterial({color:0}),glows=new Set([M.milk,M.gold,M.flame]);
+function render(){const undo=[],bg=scene.background;
+  world.traverse(o=>{if(!o.material)return;
+    if(o.userData.noGlow){if(o.visible){o.visible=false;undo.push(()=>o.visible=true)}}
+    else if(!glows.has(o.material)&&!o.userData.glow){const m=o.material;o.material=black;undo.push(()=>o.material=m)}});
+  scene.background=null;glow.render();scene.background=bg;for(const f of undo)f();
+  mix.uniforms.glow.value=glow.readBuffer.texture;final.render()}
 
 const draw2d=window.draw;let lastT=0;
 window.draw=()=>{const now=performance.now(),dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
   if(!in3d()){canvas.style.visibility='hidden';return draw2d()}
   canvas.style.visibility='';resize();if(builtMap!==map)build();
   updateWalls(dt);updateActors(dt);updateTrail();updateTorches();updateCamera(dt);render();drawHud()};
-// Test için: kare koordinatını ekran pikseline çevirir.
-window.__proj=(x,y,h=0)=>{const p=new THREE.Vector3(x,h,y).project(camera),r=canvas.getBoundingClientRect();return {x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height}};
 loadModels();
