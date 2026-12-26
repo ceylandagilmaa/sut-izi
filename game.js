@@ -19,6 +19,12 @@ function say(t,s=3){msg=t;msgT=s}
 function load(i){lv=i;const L=LEVELS[i];map=L.map.map(r=>r.split(''));jars=[];hasKey=false;cart=null;trail=[];milk=0;prints=0;levelStart=timeLeft;look.yaw=CFG.startYaw[i];look.pitch=-0.08;
   map.forEach((r,y)=>r.forEach((c,x)=>{const p=mid(x,y);if(c==='P')P={...p};if(c==='K')key=p;if(c==='D')door=p;if(c==='J')jars.push(p);if('PKDJ'.includes(c))map[y][x]='.'}));
   guards=L.guards.map(w=>({...mid(...w[0]),way:w.map(a=>mid(...a)),i:1,dir:0,alert:0,path:[]}));say(L.hint,6)}
+// Oyuncu takılmasın: ekranda mesaj yokken sıradaki görevi hatırlat.
+function goal(){if(cart)return '5 numara yolda: kapının önünde bekle, nöbetçiden saklan.';
+  if(hasKey)return 'Anahtar sende. Kapıyı bul.';
+  if(!milk&&map.some(r=>r.includes('C')))return 'Süt küpünü (beyaz ağızlı testi) bul ve E ile doldur.';
+  if(map.some(r=>r.includes('C')))return 'Parlayan çatlak duvara yaklaş, ortasına bakıp sol tıkla süt dök.';
+  return 'Anahtarı bul ve E ile al.'}
 // Nöbetçi duvarlardan geçmesin diye kare bazlı en kısa yol.
 function path(from,to){const s=[from.x/T|0,from.y/T|0],e=[to.x/T|0,to.y/T|0],prev={[s]:null},q=[s];
   while(q.length){const c=q.shift();if(c[0]===e[0]&&c[1]===e[1]){const out=[];for(let n=c;prev[n];n=prev[n])out.unshift(mid(...n));return out}
@@ -42,6 +48,7 @@ function use(){const j=jars.find(j=>dist(P,j)<CFG.use);if(j){milk=CFG.maxMilk;be
 function update(dt){clock+=dt;msgT-=dt;shake=Math.max(0,shake-dt);if(state==='won')winT+=dt;
   if(state==='lost'&&(lostT+=dt)>3)return retry(); // kaybedince kendiliğinden yeniden başlar
   if(state==='story'&&(storyT+=dt)>STORY.end)restartAll();if(state!=='play')return;
+  if(msgT<=-5)say(goal(),5);
   timeLeft-=dt;if(timeLeft<=0){timeLeft=0;return lose('Gün doğdu!')}
   let dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),dy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
   const quiet=keys.ShiftLeft||keys.ShiftRight,moving=dx||dy;
