@@ -34,6 +34,7 @@ const huzme=[0,1].map(()=>{const l=new THREE.SpotLight('#86aaff',0,4,0.3,0.7,0.8
 const torchPool=Array.from({length:V.torchLights},()=>{const l=new THREE.PointLight('#ff9440',0,6,1.5);scene.add(l);return l});
 const lantern=new THREE.PointLight('#ffd9b0',1.6,4.5,1.4);scene.add(lantern); // oyuncunun çevresi hep seçilsin
 
+const sutIsigi=new THREE.PointLight(COL.milk,0,3.5,1.5);scene.add(sutIsigi);
 function setLights(list){torchPool.forEach((l,i)=>{const a=list[i];l.intensity=a?a[3]:0;if(a){l.position.set(a[0],a[1],a[2]);l.color.set(a[4]||'#ff9440')}})}
 // dawn: 0 gece, 1 şafak. Ayın yönü sahneye göre verilir.
 const nightC=new THREE.Color(COL.night).multiplyScalar(0.35),dawnC=new THREE.Color('#7d5a6e'),moonC=new THREE.Color('#b4c4ff'),sunC=new THREE.Color('#ffb27a');
@@ -107,7 +108,7 @@ function wheel(parent,x,y,z,r){const w=new THREE.Group();w.position.set(x,y,z);p
 function buildCart(){const c=new THREE.Group();
   part(c,Box(1.3,0.1,0.8),M.wood,-0.35,0.42,0);for(const s of [-1,1])part(c,Box(1.3,0.24,0.05),M.wood,-0.35,0.56,s*0.4);part(c,Box(0.05,0.24,0.8),M.wood,-1,0.56,0);
   part(c,new THREE.CylinderGeometry(0.43,0.43,0.8,24,1,true,0,Math.PI),M.canvas.clone(),-0.6,0.68,0,0,0,Math.PI/2).material.side=THREE.DoubleSide;
-  put(c,sign('5 NUMARA',0.8,0.24,'#4a2414',COL.milk,36),-0.35,0.56,0.435);put(c,sign('5 NUMARA',0.8,0.24,'#4a2414',COL.milk,36),-0.35,0.56,-0.435,0,Math.PI);
+  put(c,sign('V · 5 NUMARA',0.8,0.24,'#4a2414',COL.milk,30),-0.35,0.56,0.435);put(c,sign('V · 5 NUMARA',0.8,0.24,'#4a2414',COL.milk,30),-0.35,0.56,-0.435,0,Math.PI);
   put(c,sign('5',0.34,0.34,'#4a2414',COL.torch,190),-0.6,1.115,0,-Math.PI/2);
   c.wheels=[];for(const x of [-0.8,0.1])for(const s of [-1,1])c.wheels.push(wheel(c,x,0.27,s*0.48,0.26));
   for(const s of [-1,1])part(c,Cyl(0.025,0.025,1.1,8),M.darkWood,0.75,0.48,s*0.2,0,0,Math.PI/2);
@@ -123,12 +124,12 @@ function buildBus(){const b=new THREE.Group();part(b,Box(4.4,1.45,1.3),M.bus,0,1
   for(const x of [-1.4,1.3])for(const s of [-1,1])part(b,Cyl(0.3,0.3,0.2),M.mane,x,0.3,s*0.6,Math.PI/2);
   put(b,sign('5 NUMARA',1.5,0.3,'#14141c',COL.torch,36),-0.2,1.7,0.68);return b}
 
-// Bölüm 2: minarenin gölgesi saklanma yeridir; öbür gölgelerden ayrılsın diye koyu ve çerçeveli.
+// Bölüm 2 ve 3: gölge saklanma yeridir (3. bölümde minarenin gölgesi); öbür gölgelerden ayrılsın diye koyu ve çerçeveli.
 function hideZone(){for(const s of LEVELS[lv].shadows){const X=s.map(p=>p[0]+0.5),Z=s.map(p=>p[1]+0.5),x0=Math.min(...X)-1,z0=Math.min(...Z)-1,w=Math.max(...X)+1-x0,h=Math.max(...Z)+1-z0,k=36;
     const c=document.createElement('canvas');c.width=w*k;c.height=h*k;const x=c.getContext('2d');x.shadowColor='#000';x.shadowBlur=0.42*k;x.shadowOffsetX=5000; // şekil tuvalin dışında, içeri yalnızca bulanık gölgesi düşer
     x.beginPath();X.forEach((a,i)=>x.lineTo((a-x0)*k-5000,(Z[i]-z0)*k));x.closePath();x.fill();
     const f=new THREE.Mesh(new THREE.PlaneGeometry(w,h).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),color:'#02030a',opacity:0.82,transparent:true,depthWrite:false}));f.position.set(x0+w/2,0.012,z0+h/2);f.userData.own=f.userData.noGlow=true;world.add(f)}
-  const mn=make('minaret');mn.position.set(0.6,0,12.6);mn.scale.setScalar(1.6);mn.traverse(o=>{o.castShadow=false});world.add(mn)}
+  if(lv!==2)return;const mn=make('minaret');mn.position.set(9.6,0,16.2);mn.scale.setScalar(1.8);mn.traverse(o=>{o.castShadow=false});world.add(mn)}
 // Bölüm 3: araba surun dışındaki yoldan gelir, gelince kapı açılır ve içeri girer.
 function updateCart(){const c=W.cart,on=!!cart;c.visible=on;const up=on&&cart.wait<=0?1:0;W.bars.scale.y+=((up?0.06:1)-W.bars.scale.y)*0.03;W.bars.position.y=1.25*(1-W.bars.scale.y);if(!on)return;
   const dx=U(door.x);if(cart.wait>0){W.in=0;const x=dx+0.5+cart.wait*0.45;W.cartX=W.cartX===undefined?x:W.cartX+(Math.min(W.cartX,x)-W.cartX)*0.1;
@@ -204,7 +205,7 @@ function build(){
   else{W.hinge=new THREE.Group();gate()}
   world.add(W.door);
   for(const gd of guards){const body=make('guard');body.scale.setScalar(models.guard?0.46:0.44);world.add(body);W.guards.push({body,beam:beam(),step:0})}
-  if(lv===1)hideZone();if(lv===2){W.cart=buildCart();W.cart.scale.setScalar(0.68);world.add(W.cart)}
+  if(lv>0)hideZone();if(lv===2){W.cart=buildCart();W.cart.scale.setScalar(0.68);world.add(W.cart)}
   dekor();window.MESALE=W.torches;
   W.kiz=buildGirl('harput');world.add(W.kiz);W.kiz.rotation.y=Math.PI/2-look.yaw;W.golge=new THREE.Mesh(blobGeo,blobMat);W.golge.userData.noGlow=true;world.add(W.golge);kam.d=V.uzak;kam.pour=0;
   W.girlPos={x:P.x,y:P.y,step:0};moon.shadow.needsUpdate=true}
@@ -344,6 +345,7 @@ function updateGirl(dt){const s=W.girlPos,b=W.kiz,dx=P.x-s.x,dy=P.y-s.y,d=Math.h
   const low=keys.ShiftLeft||keys.ShiftRight;kam.pour=Math.max(0,kam.pour-dt*1.1);
   if(kam.pour>0.1)b.rotation.y=turn(b.rotation.y,Math.PI/2-look.yaw,1-Math.exp(-16*dt));else if(walk)b.rotation.y=turn(b.rotation.y,Math.atan2(dx,dy),1-Math.exp(-9*dt));
   at(b,P);b.rotation.x=0;b.position.y=0;b.poz(0,false);b.canlandir(dt,walk?(low?0.5:1):0,walk?U(d)/V.boy*0.72:0,kam.pour>0.35?1:0);
+  window.ANIM.update(dt,b,{moving:walk,quiet:low,pouring:kam.pour>0.35,intro:state==='story'});
   kam.alcak+=((low&&walk?1:0)-kam.alcak)*Math.min(1,dt*6);b.scale.set(V.boy,V.boy*(1-kam.alcak*0.09),V.boy);W.golge.position.set(U(P.x),0,U(P.y))}
 function updateCam(dt){const c=Math.cos(look.yaw),s=Math.sin(look.yaw),x0=U(P.x),z0=U(P.y),y0=V.goz-kam.alcak*0.06,cp=Math.cos(look.pitch),sp=Math.sin(look.pitch);
   let o=0;while(o<V.omuz&&bos(x0-s*(o+0.02),z0+c*(o+0.02)))o+=0.02; // omuz payı duvara dayanmasın
@@ -359,6 +361,8 @@ function updateWalls(dt){W.cracks=W.cracks.filter(c=>{if(map[c.y][c.x]==='C')ret
 const turn=(from,to,k)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*k;
 let beatT=0;
 function updateActors(dt){
+  const sizinti=trail.find(m=>m.seep);sutIsigi.intensity=sizinti?0.8+5*Math.max(0,sizinti.life-CFG.seepLife+2)/2:0;
+  if(sizinti)sutIsigi.position.set(U(sizinti.x),0.7,U(sizinti.y));
   guards.forEach((gd,i)=>{const w=W.guards[i],b=w.body,d=w.x===undefined?0:Math.hypot(gd.x-w.x,gd.y-w.y);w.x=gd.x;w.y=gd.y;w.step+=d*0.36;
     at(b,gd).rotation.y=turn(b.rotation.y,Math.PI/2-gd.dir,1-Math.exp(-14*dt));b.position.y=Math.abs(Math.sin(w.step))*0.01;if(b.legs){b.legs[0].rotation.x=Math.sin(w.step)*0.5;b.legs[1].rotation.x=-Math.sin(w.step)*0.5}});
   updateLamps();
@@ -513,4 +517,5 @@ window.draw=()=>{const now=performance.now(),dt=Math.min(0.05,(now-lastT)/1000);
     updateWalls(dt);updateActors(dt);updateTrail();updateBits(dt);updateGirl(dt);updateCam(dt);updateTorches(dt);updateDust();if(state==='story')wakeUp()}
   render();g.clearRect(0,0,800,480);if(!drawIntro())drawHud()};
 loadModels();
+window.ANIM.load(1.7*V.boy,world).catch(e=>console.warn('animasyon yüklenemedi:',e));
 })();

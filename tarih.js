@@ -5,7 +5,7 @@ const TARIH=[
  {ad:'Urartular',yil:'MÖ 8. yy',bilgi:'Kaleyi sarp kayanın üstüne ilk Urartular kurdu.',ciz:'urartu',yer:[0,11,0,0,1]},
  {ad:'Çubuk Bey',yil:'1085',bilgi:'Harput’u alıp burada bir Türk beyliği kurdu.',ciz:'atli',yer:[0,16,0,0,1]},
  {ad:'Belek Gazi',yil:'1115',bilgi:'Artuklu beyi. Haçlı tutsaklarını bu kalede tuttu.',ciz:'kilic',yer:[0,13,11,0,-1]},
- {ad:'Eğri Minare',yil:'1156',bilgi:'Ulu Cami’nin eğik minaresi, Artuklu döneminden.',ciz:'minare',yer:[1,4,14,0,-1]},
+ {ad:'Eğri Minare',yil:'1156',bilgi:'Ulu Cami’nin eğik minaresi, Artuklu döneminden.',ciz:'minare',yer:[2,4,14,0,-1]},
  {ad:'Osmanlı',yil:'1516',bilgi:'Harput, Yavuz Sultan Selim döneminde Osmanlı’ya geçti.',ciz:'lale',yer:[2,7,5,-1,0]}];
 const SANCAK=[[0,7,6,-1,0],[0,4,7,0,1],[0,21,0,0,1],[0,18,12,1,0],[1,4,0,0,1],[1,12,2,-1,0],[1,16,14,0,-1],[2,0,5,1,0],[2,8,9,0,1],[2,16,9,0,1]];
 const TARIH_CIZ=(()=>{
