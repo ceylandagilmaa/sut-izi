@@ -1,7 +1,8 @@
 // A: oynanış, nöbetçiler, kontroller
 // ---------- ayarlar (tasarımcı buradan değiştirir) ----------
 // Omuz kamerası: 1 kare (T=32 piksel) yaklaşık 2,6 metre. Hızlar buna göre düşük, süre ve iz ömürleri uzun.
-const CFG={time:300,speed:46,quiet:25,guardSpeed:23,chaseSpeed:30,view:135,fov:0.65,
+const CFG={uyanik:1.5, // Ferman: 3. anahtardan sonra nöbetçi hızı çarpanı
+  time:300,speed:46,quiet:25,guardSpeed:23,chaseSpeed:30,view:135,fov:0.65,
   detect:1.3,reach:75,use:52,maxMilk:3,prints:9,printLife:31,cartDelay:10,cartExtra:[5,4],seepLife:15,
   mouse:0.0022,startYaw:[0,-0.5,0]};
 const look={yaw:0,pitch:0}; // bakış: yaw nöbetçinin dir açısıyla aynı düzende (0 = doğu)
@@ -44,7 +45,7 @@ function pour(){const t={x:mouse.x,y:mouse.y};if(dist(P,t)>CFG.reach)return say(
   else if(!solid(t.x,t.y)&&sees(P,t)){milk--;trail.push({x:t.x,y:t.y,life:CFG.printLife,puddle:true});beep(500,0.12,'sine')}}
 function use(){const j=jars.find(j=>dist(P,j)<CFG.use);if(j){milk=CFG.maxMilk;beep(660,0.15);return say('Tulum doldu.',1.5)}
   if(!hasKey&&dist(P,key)<CFG.use){hasKey=true;beep(880,0.15);beep(1320,0.3);
-    if(lv===2){cart={wait:CFG.cartDelay,late:0};timeLeft=Math.max(timeLeft,60);say('ALARM! At arabalı 5 numara yolda. Saklan!',4);beep(150,1,'square')}
+    if(lv===2){cart={wait:CFG.cartDelay,late:0};timeLeft=Math.max(timeLeft,60);say('KALE UYANDI! Nöbetçiler hızlandı. 5 numara yolda, saklan!',4);beep(150,1,'square')}
     else say('Anahtar alındı. Kapıya!',2)}}
 function update(dt){clock+=dt;msgT-=dt;shake=Math.max(0,shake-dt);if(state==='won')winT+=dt;
   if(state==='lost'&&(lostT+=dt)>3)return retry(); // kaybedince kendiliğinden yeniden başlar
@@ -66,8 +67,8 @@ function update(dt){clock+=dt;msgT-=dt;shake=Math.max(0,shake-dt);if(state==='wo
     if(seen){gd.alert+=dt;gd.dir=Math.atan2(P.y-gd.y,P.x-gd.x);if(gd.alert>CFG.detect)return lose('Nöbetçi seni gördü!')}
     else{gd.alert=Math.max(0,gd.alert-dt);
       const near=trail.filter(m=>canSee(gd,m,CFG.view+30)||dist(gd,m)<40).sort((a,b)=>dist(gd,a)-dist(gd,b))[0];
-      if(near){walk(gd,near,CFG.chaseSpeed,dt);if(dist(gd,near)<12){near.life=near.puddle?Math.min(near.life,2.5):0;if(near.puddle)gd.dir+=dt*3}}
-      else{const w=gd.way[gd.i];walk(gd,w,CFG.guardSpeed,dt);if(dist(gd,w)<6)gd.i=(gd.i+1)%gd.way.length}}
+      if(near){walk(gd,near,CFG.chaseSpeed*(cart?CFG.uyanik:1),dt);if(dist(gd,near)<12){near.life=near.puddle?Math.min(near.life,2.5):0;if(near.puddle)gd.dir+=dt*3}}
+      else{const w=gd.way[gd.i];walk(gd,w,CFG.guardSpeed*(cart?CFG.uyanik:1),dt);if(dist(gd,w)<6)gd.i=(gd.i+1)%gd.way.length}}
     if(moving&&!quiet&&!hidden&&dist(gd,P)<48)gd.dir=Math.atan2(P.y-gd.y,P.x-gd.x);
     if(dist(gd,P)<17&&!hidden)return lose('Yakalandın!')}
   if(cart){cart.wait-=dt;
