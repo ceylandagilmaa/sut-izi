@@ -3,7 +3,7 @@ let ac;function beep(f,d=0.1,type='triangle',v=0.08){try{ac=ac||new AudioContext
   o.type=type;o.frequency.value=f*(0.95+Math.random()*0.1);a.gain.setValueAtTime(v,ac.currentTime);a.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);
   o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 // Açılış (sn): durakta bekler → gözleri kapanır → Harput zindanında uyanır → oyun başlar. Tık: atla.
-const STORY={nod:1.5,shut:3.5,wake:4.5,open:5.8,legend:7,end:10};
+const STORY={nod:1.5,shut:3.5,wake:4.5,open:5.8,legend:7,gec:9.1,end:10};
 // Final (sn): at arabası kaleden uzaklaşır → gözler kapanır/açılır, durak → 5 numara gelir → yazılar.
 const WIN={shut:4.5,stop:5.5,bus:10,text:13};
 const ramp=(t,a,b)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k)};
@@ -22,7 +22,7 @@ function drawIntro(){
     text('Bu hikâye kurgudur; Harput’un farklı çağlarını tek gecede buluşturur.',400,466,13,'#b9b8c8');return true}
   if(state==='story'){const t=storyT;drawScene();
     const nod=0.45*Math.max(0,Math.sin((t-STORY.nod)*2.6))*(t>STORY.nod&&t<STORY.shut?1:0);
-    eyelids(t<STORY.wake?Math.max(nod,ramp(t,STORY.shut-1.2,STORY.shut)):1-ramp(t,STORY.wake,STORY.open));
+    eyelids(t<STORY.wake?Math.max(nod,ramp(t,STORY.shut-1.2,STORY.shut)):Math.max(1-ramp(t,STORY.wake,STORY.open),0.85*Math.max(0,1-Math.abs(t-STORY.open-0.35)/0.22),1-Math.min(1,Math.abs(t-STORY.gec)/0.3)));
     if(t<STORY.nod)caption('Fırat Üniversitesi durağı. 5 numara yine gecikti.');
     else if(t<STORY.wake)caption(t<STORY.shut?'Beklerken gözlerin kapanıyor...':'z z z',t<STORY.shut?440:250,t<STORY.shut?20:32);
     else if(t<STORY.legend)caption('Yıl 1122. Harput Kalesi’nin zindanında uyandın.');
