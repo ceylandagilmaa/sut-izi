@@ -25,7 +25,7 @@ function goal(){if(cart)return '5 numara yolda: kapının önünde bekle, nöbet
   if(hasKey)return 'Anahtar sende. Kapıyı bul.';
   if(!milk&&map.some(r=>r.includes('C')))return 'Süt küpünü (beyaz ağızlı testi) bul ve E ile doldur.';
   if(map.some(r=>r.includes('C')))return 'Parlayan çatlak duvara yaklaş, ortasına bakıp sol tıkla süt dök.';
-  return 'Anahtarı bul ve E ile al.'}
+  return 'Altın izi izle, anahtara gelince E ile bilmeceyi aç.'}
 // Nöbetçi duvarlardan geçmesin diye kare bazlı en kısa yol.
 function path(from,to){const s=[from.x/T|0,from.y/T|0],e=[to.x/T|0,to.y/T|0],prev={[s]:null},q=[s];
   while(q.length){const c=q.shift();if(c[0]===e[0]&&c[1]===e[1]){const out=[];for(let n=c;prev[n];n=prev[n])out.unshift(mid(...n));return out}
@@ -44,9 +44,10 @@ function pour(){const t={x:mouse.x,y:mouse.y};if(dist(P,t)>CFG.reach)return say(
     if(lv===1){gerilim=12;say('Nöbetçi: “Süt izi!”',3.5);beep(150,0.5,'square')}} // geçitte kalan süt: nöbetçi izler, ayağı bulamaz
   else if(!solid(t.x,t.y)&&sees(P,t)){milk--;trail.push({x:t.x,y:t.y,life:CFG.printLife,puddle:true});beep(500,0.12,'sine')}}
 function use(){const j=jars.find(j=>dist(P,j)<CFG.use);if(j){milk=CFG.maxMilk;beep(660,0.15);return say('Tulum doldu.',1.5)}
-  if(!hasKey&&dist(P,key)<CFG.use){hasKey=true;beep(880,0.15);beep(1320,0.3);
+  if(!hasKey&&dist(P,key)<CFG.use)bilmeceAc()} // doğru cevap anahtarı verir
+function anahtarAl(){hasKey=true;beep(880,0.15);beep(1320,0.3);
     if(lv===2){cart={wait:CFG.cartDelay,late:0};timeLeft=Math.max(timeLeft,60);say('KALE UYANDI! Nöbetçiler hızlandı. 5 numara yolda, saklan!',4);beep(150,1,'square')}
-    else say('Anahtar alındı. Kapıya!',2)}}
+    else say('Anahtar alındı. Kapıya!',2)}
 function update(dt){clock+=dt;msgT-=dt;shake=Math.max(0,shake-dt);if(state==='won')winT+=dt;
   if(state==='lost'&&(lostT+=dt)>3)return retry(); // kaybedince kendiliğinden yeniden başlar
   if(state==='story'&&(storyT+=dt)>STORY.end)restartAll();if(state!=='play')return;
@@ -87,7 +88,7 @@ function lockMouse(){if(!window.pick3d||locked())return;try{const p=cv.requestPo
 document.addEventListener('pointerlockchange',()=>{if(locked())lockFail=false;else if(state==='play')state='pause'});
 document.addEventListener('mousemove',e=>{if(state!=='play'||!(locked()||lockFail))return;const m=v=>Math.max(-200,Math.min(200,v||0))*CFG.mouse;
   look.yaw+=m(e.movementX);look.pitch=Math.max(-1,Math.min(0.75,look.pitch-m(e.movementY)))});
-cv.addEventListener('mousedown',e=>{cv.focus();const free=window.pick3d&&!locked()&&!lockFail;lockMouse();const r=cv.getBoundingClientRect();mouse={x:(e.clientX-r.left)*800/r.width,y:(e.clientY-r.top)*480/r.height};
+cv.addEventListener('mousedown',e=>{cv.focus();if(state==='bilmece')return bilmeceSec(sikBul(e));const free=window.pick3d&&!locked()&&!lockFail;lockMouse();const r=cv.getBoundingClientRect();mouse={x:(e.clientX-r.left)*800/r.width,y:(e.clientY-r.top)*480/r.height};
   if(window.pick3d)mouse=pick3d()||{x:-999,y:-999}; // 3D: ekranın ortasındaki nokta raycast ile bulunur
   if(state==='menu')startStory();else if(state==='won'){if(winT<WIN.text)winT=WIN.text;else startStory()}else if(state==='story')restartAll();else if(state==='lost')retry();else if(state==='pause')state='play';else if(state==='play'&&!free)pour()});
 let last=0;function loop(t){const dt=Math.min(0.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}

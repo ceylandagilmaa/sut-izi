@@ -445,7 +445,7 @@ window.pick3d=()=>{if(state!=='play'||!W)return null;ray.setFromCamera(mid0,came
 function lookingAt(){const dir=camera.getWorldDirection(v2),o=camera.position,best=[1e9,null];
   const test=(x,y,z,r,far,t)=>{v1.set(x-o.x,y-o.y,z-o.z);const a=v1.dot(dir),d=Math.sqrt(Math.max(0,v1.lengthSq()-a*a));if(a>0&&d<r&&a<far&&a<best[0]&&sees(P,{x:(x+(U(P.x)-x)*0.12)*T,y:Math.min(z+(U(P.y)-z)*0.12,13.7)*T})){best[0]=a;best[1]=t}};
   for(const j of jars)test(U(j.x),0.22,U(j.y),0.3,4,['Süt küpü',milk>=CFG.maxMilk?'Tulum dolu':dist(P,j)<CFG.use?'Doldur [E]':'Yaklaş']);
-  if(!hasKey)test(U(key.x),0.42,U(key.y),0.35,5,['Anahtar',dist(P,key)<CFG.use?'Al [E]':'Yaklaş']);
+  if(!hasKey)test(U(key.x),0.42,U(key.y),0.35,5,['Anahtar',dist(P,key)<CFG.use?'Bilmeceyi çöz [E]':'Yaklaş']);
   if(!cart)test(U(door.x),0.6,U(door.y)+0.4,0.7,5,['Kapı',hasKey?'İçine yürü':'Kilitli: önce anahtarı bul']);
   else test(U(door.x),0.5,U(door.y)+1.2,0.9,7,['At arabalı 5 numara',cart.wait>0?Math.ceil(cart.wait)+' sn sonra gelir':'Binmek için yaklaş']);
   for(const p of W.panolar)if(Math.hypot(p.x-U(P.x),p.z-U(P.y))<2.4)test(p.x,0.62,p.z,0.42,4,[p.t.yil?p.t.yil+' · '+p.t.ad:p.t.ad,p.t.bilgi]);

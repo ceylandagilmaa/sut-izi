@@ -30,7 +30,7 @@ function drawIntro(){
     text('Atlamak için tıkla',785,24,13,'#b9b8c8','right');return true}
   return false}
 function drawEnd(){
-  if(state==='play')return;
+  if(state==='play')return;if(state==='bilmece')return drawBilmece();
   if(state==='won'){const t=winT;drawScene();
     eyelids(t<WIN.stop?ramp(t,WIN.shut-0.8,WIN.shut):1-ramp(t,WIN.stop,WIN.stop+1));
     if(t<WIN.shut)return caption('At arabalı 5 numaraya yetiştin!');
