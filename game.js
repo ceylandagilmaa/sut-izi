@@ -22,7 +22,7 @@ function load(i){lv=i;const L=LEVELS[i];map=L.map.map(r=>r.split(''));jars=[];ha
   guards=L.guards.map(w=>({...mid(...w[0]),way:w.map(a=>mid(...a)),i:1,dir:0,alert:0,path:[]}));say(L.hint,6)}
 // Oyuncu takılmasın: ekranda mesaj yokken sıradaki görevi hatırlat.
 function goal(){if(cart)return '5 numara yolda: kapının önünde bekle, nöbetçiden saklan.';
-  if(hasKey)return 'Anahtar sende. Kapıyı bul.';
+  if(hasKey)return 'Anahtar sende. Altın izi izle, ÇIKIŞ kapısının içine yürü.';
   if(!milk&&map.some(r=>r.includes('C')))return 'Süt küpünü (beyaz ağızlı testi) bul ve E ile doldur.';
   if(map.some(r=>r.includes('C')))return 'Parlayan çatlak duvara yaklaş, ortasına bakıp sol tıkla süt dök.';
   return 'Altın izi izle, anahtara gelince E ile bilmeceyi aç.'}
@@ -47,7 +47,7 @@ function use(){const j=jars.find(j=>dist(P,j)<CFG.use);if(j){milk=CFG.maxMilk;be
   if(!hasKey&&dist(P,key)<CFG.use)bilmeceAc()} // doğru cevap anahtarı verir
 function anahtarAl(){hasKey=true;beep(880,0.15);beep(1320,0.3);
     if(lv===2){cart={wait:CFG.cartDelay,late:0};timeLeft=Math.max(timeLeft,60);say('KALE UYANDI! Nöbetçiler hızlandı. 5 numara yolda, saklan!',4);beep(150,1,'square')}
-    else say('Anahtar alındı. Kapıya!',2)}
+    else say('Anahtar alındı! Altın izi izle, ÇIKIŞ kapısına git.',2)}
 function update(dt){clock+=dt;msgT-=dt;shake=Math.max(0,shake-dt);if(state==='won')winT+=dt;
   if(state==='lost'&&(lostT+=dt)>3)return retry(); // kaybedince kendiliğinden yeniden başlar
   if(state==='story'&&(storyT+=dt)>STORY.end)restartAll();if(state!=='play')return;
