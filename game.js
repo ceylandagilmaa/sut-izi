@@ -63,6 +63,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(e.code.startsWith('Arrow'))e
   if(e.code==='KeyP'){if(state==='play')state='pause';else if(state==='pause')state='play'}});
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 cv.addEventListener('mousedown',e=>{cv.focus();const r=cv.getBoundingClientRect();mouse={x:(e.clientX-r.left)*800/r.width,y:(e.clientY-r.top)*480/r.height};
+  if(window.pick3d)mouse=pick3d(mouse)||mouse; // 3D: tıklanan yer raycast ile bulunur
   if(state==='menu'||state==='won')state='story';else if(state==='story')restartAll();else if(state==='lost')retry();else if(state==='play')pour()});
 let last=0;function loop(t){const dt=Math.min(0.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
