@@ -1,8 +1,11 @@
 // A: oynanış, nöbetçiler, kontroller
 // ---------- ayarlar (tasarımcı buradan değiştirir) ----------
-const CFG={time:300,speed:105,quiet:55,guardSpeed:52,chaseSpeed:66,view:135,fov:0.65,
-  detect:0.75,reach:70,maxMilk:3,prints:9,printLife:14,cartDelay:10,cartExtra:[5,4],seepLife:7};
-const cv=document.getElementById('c'),g=cv.getContext('2d'),keys={};
+// Birinci şahıs: hızlar üstten görünümün yaklaşık %60'ı, süre ve iz ömürleri buna göre uzun. T=32 piksel = 1 kare.
+const CFG={time:480,speed:62,quiet:33,guardSpeed:31,chaseSpeed:40,view:135,fov:0.65,
+  detect:1.1,reach:75,use:52,maxMilk:3,prints:9,printLife:23,cartDelay:14,cartExtra:[6,5],seepLife:11,
+  mouse:0.0022,startYaw:[0,-0.5,0]};
+const look={yaw:0,pitch:0}; // bakış: yaw nöbetçinin dir açısıyla aynı düzende (0 = doğu)
+const cv=document.getElementById('c'),g=cv.getContext('2d'),keys={};g.scale(2,2); // yazılar net olsun: 1600×960 tuval, 800×480 koordinat
 let state='menu',lv=0,map,P,guards,milk,trail,timeLeft=CFG.time,levelStart=CFG.time,hasKey,key,door,jars,cart,msg='',msgT=0,clock=0,prints=0,stepD=0,mouse={x:0,y:0},shake=0,storyT=0,winT=0;
 const mid=(x,y)=>({x:x*T+16,y:y*T+16}),tile=(x,y)=>(map[y|0]||[])[x|0]||'#';
 const solid=(px,py)=>{const c=tile(px/T,py/T);return c==='#'||c==='C'};
@@ -13,7 +16,7 @@ function move(o,dx,dy,r){if(free(o.x+dx,o.y,r))o.x+=dx;if(free(o.x,o.y+dy,r))o.y
 function inShadow(p){return LEVELS[lv].shadows.some(s=>{let inside=false;for(let i=0,j=s.length-1;i<s.length;j=i++){
   const a=mid(...s[i]),b=mid(...s[j]);if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside}return inside})}
 function say(t,s=3){msg=t;msgT=s}
-function load(i){lv=i;const L=LEVELS[i];map=L.map.map(r=>r.split(''));jars=[];hasKey=false;cart=null;trail=[];milk=0;prints=0;levelStart=timeLeft;
+function load(i){lv=i;const L=LEVELS[i];map=L.map.map(r=>r.split(''));jars=[];hasKey=false;cart=null;trail=[];milk=0;prints=0;levelStart=timeLeft;look.yaw=CFG.startYaw[i];look.pitch=0;
   map.forEach((r,y)=>r.forEach((c,x)=>{const p=mid(x,y);if(c==='P')P={...p};if(c==='K')key=p;if(c==='D')door=p;if(c==='J')jars.push(p);if('PKDJ'.includes(c))map[y][x]='.'}));
   guards=L.guards.map(w=>({...mid(...w[0]),way:w.map(a=>mid(...a)),i:1,dir:0,alert:0,path:[]}));say(L.hint,6)}
 // Nöbetçi duvarlardan geçmesin diye kare bazlı en kısa yol.
@@ -26,22 +29,25 @@ function walk(gd,to,sp,dt){if(!gd.goal||dist(gd.goal,to)>8||!gd.path.length){gd.
 function canSee(gd,p,range){const d=dist(gd,p);let a=Math.atan2(p.y-gd.y,p.x-gd.x)-gd.dir;a=Math.atan2(Math.sin(a),Math.cos(a));
   return d<range&&Math.abs(a)<CFG.fov&&sees(gd,p)}
 function lose(why){state='lost';msg=why;shake=0.3;beep(90,0.6,'sawtooth',0.15)}
-function pour(){const t={x:mouse.x,y:mouse.y};if(dist(P,t)>CFG.reach)return say('Çok uzak: yakınına tıkla.',1.5);
+function pour(){const t={x:mouse.x,y:mouse.y};if(dist(P,t)>CFG.reach)return say('Çok uzak: daha yakına ya da yere bak.',1.5);
   if(!milk)return say('Süt yok. Küpten doldur (E).',2);
   const tx=t.x/T|0,ty=t.y/T|0;
   if(tile(tx,ty)==='C'){map[ty][tx]='.';milk--;shake=0.15;beep(220,0.4);say('Süt harcı çözdü: geçit açıldı! Sütün izi nöbetçiyi çeker.',3);
     trail.push({...mid(tx,ty),life:CFG.seepLife,puddle:true,seep:true})} // geçitte kalan süt: nöbetçi izler, ayağı bulamaz
   else if(!solid(t.x,t.y)&&sees(P,t)){milk--;trail.push({x:t.x,y:t.y,life:CFG.printLife,puddle:true});beep(500,0.12,'sine')}}
-function use(){const j=jars.find(j=>dist(P,j)<34);if(j){milk=CFG.maxMilk;beep(660,0.15);return say('Tulum doldu.',1.5)}
-  if(!hasKey&&dist(P,key)<30){hasKey=true;beep(880,0.15);beep(1320,0.3);
-    if(lv===2){cart={wait:CFG.cartDelay,late:0};timeLeft=Math.max(timeLeft,25);say('ALARM! At arabalı 5 numara yolda. Saklan!',4);beep(150,1,'square')}
+function use(){const j=jars.find(j=>dist(P,j)<CFG.use);if(j){milk=CFG.maxMilk;beep(660,0.15);return say('Tulum doldu.',1.5)}
+  if(!hasKey&&dist(P,key)<CFG.use){hasKey=true;beep(880,0.15);beep(1320,0.3);
+    if(lv===2){cart={wait:CFG.cartDelay,late:0};timeLeft=Math.max(timeLeft,45);say('ALARM! At arabalı 5 numara yolda. Saklan!',4);beep(150,1,'square')}
     else say('Anahtar alındı. Kapıya!',2)}}
 function update(dt){clock+=dt;msgT-=dt;shake=Math.max(0,shake-dt);if(state==='won')winT+=dt;
   if(state==='story'&&(storyT+=dt)>STORY.end)restartAll();if(state!=='play')return;
   timeLeft-=dt;if(timeLeft<=0){timeLeft=0;return lose('Gün doğdu!')}
   let dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),dy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
   const quiet=keys.ShiftLeft||keys.ShiftRight,moving=dx||dy;
+  if(window.pick3d){const f=-dy,s=dx,c=Math.cos(look.yaw),k=Math.sin(look.yaw);dx=c*f-k*s;dy=k*f+c*s} // bakılan yöne göre yürü
   if(moving){const n=Math.hypot(dx,dy),sp=(quiet?CFG.quiet:CFG.speed)*dt;move(P,dx/n*sp,dy/n*sp,9);
+    for(const j of jars){const d=dist(P,j);if(d<20&&d>0)move(P,(P.x-j.x)/d*(20-d),(P.y-j.y)/d*(20-d),9)} // küpün içinden geçilmez
+    
     stepD+=sp;if(stepD>20){stepD=0;if(prints>0){prints--;trail.push({x:P.x,y:P.y,life:CFG.printLife})}}}
   for(const m of trail){m.life-=dt;if(m.puddle&&!m.seep&&dist(P,m)<14){m.wet=m.wet??0;if(!m.wet){prints=CFG.prints;m.wet=1;say('Ayağın süte bulandı: iz bırakıyorsun!',2)}}else if(m.puddle&&dist(P,m)>24)m.wet=0}
   trail=trail.filter(m=>m.life>0);
@@ -65,8 +71,14 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(e.code.startsWith('Arrow'))e
   if(e.code==='KeyE'&&state==='play')use();if(e.code==='KeyR'&&(state==='play'||state==='lost'))retry();
   if(e.code==='KeyP'){if(state==='play')state='pause';else if(state==='pause')state='play'}});
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
-cv.addEventListener('mousedown',e=>{cv.focus();const r=cv.getBoundingClientRect();mouse={x:(e.clientX-r.left)*800/r.width,y:(e.clientY-r.top)*480/r.height};
-  if(window.pick3d)mouse=pick3d(mouse)||mouse; // 3D: tıklanan yer raycast ile bulunur
-  if(state==='menu')startStory();else if(state==='won'){if(winT<WIN.text)winT=WIN.text;else startStory()}else if(state==='story')restartAll();else if(state==='lost')retry();else if(state==='play')pour()});
+// Fare kilidi: tıkla → kilitlenir, Esc → çözülür ve oyun duraklar. Tarayıcı izin vermezse kilitsiz de oynanır.
+let lockFail=false;const locked=()=>document.pointerLockElement===cv;
+function lockMouse(){if(!window.pick3d||locked())return;try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>lockFail=true)}catch(e){lockFail=true}}
+document.addEventListener('pointerlockchange',()=>{if(locked())lockFail=false;else if(state==='play')state='pause'});
+document.addEventListener('mousemove',e=>{if(state!=='play'||!(locked()||lockFail))return;const m=v=>Math.max(-200,Math.min(200,v||0))*CFG.mouse;
+  look.yaw+=m(e.movementX);look.pitch=Math.max(-1.4,Math.min(1.4,look.pitch-m(e.movementY)))});
+cv.addEventListener('mousedown',e=>{cv.focus();const free=window.pick3d&&!locked()&&!lockFail;lockMouse();const r=cv.getBoundingClientRect();mouse={x:(e.clientX-r.left)*800/r.width,y:(e.clientY-r.top)*480/r.height};
+  if(window.pick3d)mouse=pick3d()||{x:-999,y:-999}; // 3D: ekranın ortasındaki nokta raycast ile bulunur
+  if(state==='menu')startStory();else if(state==='won'){if(winT<WIN.text)winT=WIN.text;else startStory()}else if(state==='story')restartAll();else if(state==='lost')retry();else if(state==='pause')state='play';else if(state==='play'&&!free)pour()});
 let last=0;function loop(t){const dt=Math.min(0.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
