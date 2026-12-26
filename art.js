@@ -44,7 +44,7 @@ function draw(){g.save();if(shake>0)g.translate(Math.random()*6-3,Math.random()*
   drawGirl();
   if(lv===2){g.fillStyle=`rgba(242,130,60,${0.3*(1-timeLeft/CFG.time)})`;g.fillRect(0,0,800,480)}
   g.fillStyle='rgba(8,10,25,.8)';g.fillRect(0,0,800,30);
-  text(LEVELS[lv].name,10,20,15,COL.milk,'left');text('Süt '+'●'.repeat(milk)+'○'.repeat(CFG.maxMilk-milk),230,20,16);text('Anahtar '+(lv+(hasKey?1:0))+'/3',400,20,15,COL.torch);
+  text(LEVELS[lv].name,10,20,15,COL.milk,'left');text('Süt '+'●'.repeat(milk)+'○'.repeat(CFG.maxMilk-milk),230,20,16);text('Anahtar '+(hasKey?1:0)+'/1',400,20,15,COL.torch);
   const s=Math.ceil(timeLeft);text('Şafağa '+(s/60|0)+':'+String(s%60).padStart(2,'0'),790,20,15,s<60?COL.guard:COL.milk,'right');
   if(msgT>0&&state==='play'){g.fillStyle='rgba(8,10,25,.85)';g.fillRect(90,448,620,28);text(msg,400,467,14)}
   drawEnd();
