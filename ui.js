@@ -15,7 +15,7 @@ function caption(t,y=440,s=20,c=COL.milk){g.font=`bold ${s}px Georgia,serif`;con
 function drawIntro(){
   if(state==='menu'){drawScene();
     text('SÜT İZİ',400,74,66);text('Harput Kalesi’nden Kaçış',400,106,22,COL.torch);
-    text('1122 · Gün doğmadan üç anahtarı bul, 5 numarayı yakala',400,130,15,'#d5d4e0');
+    text('1122 · Gün doğmadan anahtarı bul, 5 numarayı yakala',400,130,15,'#d5d4e0');
     g.fillStyle='rgba(5,6,16,.78)';g.fillRect(0,388,800,92);
     text('Başlamak için tıkla',400,414,22,COL.torch);
     text('WASD yürü · Fare bak · Sol tık süt dök · E al/doldur · Shift sessiz · R yeniden · Esc duraklat',400,440,14,'#d5d4e0');

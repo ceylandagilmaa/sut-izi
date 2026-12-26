@@ -40,7 +40,7 @@ const LEVELS=[
  '#########################'],
  guards:[[[4,7],[20,7]],[[15,2],[22,5]],[[20,11],[9,11]]],
  shadows:[[[1,12],[3,13],[21,3],[20,1]]]},
-{name:'3. Eğri Minare ve Çıkış',hint:'Minarenin gölgesinde saklan. Son anahtarı al, 5 numarayı bekle.',
+{name:'3. Eğri Minare ve Çıkış',hint:'Minarenin gölgesinde saklan. Anahtarı al, 5 numarayı bekle.',
  map:[
  '#########################',
  '#########################',

@@ -159,10 +159,23 @@ function damla(yol){if(W.damla){world.remove(W.damla);W.damla.dispose();W.damla=
 const damlaGeo=new THREE.CircleGeometry(1,10).rotateX(-Math.PI/2);
 // Küpten, oradan yürünerek ulaşılan en yakın çatlağın önüne giden yol.
 function catlakYolu(){let en=[];for(const j of jars)for(const c of W.cracks)for(const [a,b] of SIDES){if(tile(c.x+a,c.y+b)!=='.')continue;const h=mid(c.x+a,c.y+b),y=path(j,h);if(y.length&&path(P,j).length&&(!en.length||y.length<en.length))en=[j,...y]}return en}
-function yonlendirme(){W.yolCatlak=W.cracks.length;W.yolAnahtar=hasKey;damla(hasKey?[P,...path(P,door)]:catlakYolu());
+// Altın rota: oyuncudan anahtara, anahtar alınınca kapıya. Yol kapalıysa çatlaktan geçirilir (oraya süt dökülecek).
+const ROTA_N=260,rotaGeo=new THREE.CircleGeometry(1,12).rotateX(-Math.PI/2),rotaMat=new THREE.MeshBasicMaterial({color:'#e8851c',transparent:true,opacity:0.9,depthWrite:false}),rotaO=new THREE.Object3D();
+function rotaYolu(a,b){if((a.x/T|0)===(b.x/T|0)&&(a.y/T|0)===(b.y/T|0))return [b];const acik=path(a,b);if(acik.length)return acik;
+  const s=[a.x/T|0,a.y/T|0],e=[b.x/T|0,b.y/T|0],prev={[s]:null},q=[s];
+  while(q.length){const c=q.shift();if(c[0]===e[0]&&c[1]===e[1]){const out=[];for(let n=c;prev[n];n=prev[n])out.unshift(mid(...n));return out}
+    for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=[c[0]+x,c[1]+y];if(!(n in prev)&&tile(...n)!=='#'){prev[n]=c;q.push(n)}}}return []}
+function updateRota(dt){const im=W.rota;W.rotaT=(W.rotaT||0)-dt;const hedef=hasKey?door:key;if(W.rotaT<=0||W.rotaK!==hasKey){W.rotaT=0.2;W.rotaK=hasKey;W.rotaYol=rotaYolu(P,hedef)}
+  const yol=[P,...W.rotaYol],ARA=0.3;let n=0,sira=0.45+(clock*0.35)%ARA,gecen=0;W.rotaYon=null; // noktalar hedefe doğru akar
+  for(let i=1;i<yol.length;i++){const ax=U(yol[i-1].x),ay=U(yol[i-1].y),dx=U(yol[i].x)-ax,dy=U(yol[i].y)-ay,l=Math.hypot(dx,dy);if(!l)continue;
+    if(!W.rotaYon&&gecen+l>=1.1){const t=(1.1-gecen)/l;W.rotaYon=[ax+dx*t,ay+dy*t]}
+    while(sira<=gecen+l&&n<ROTA_N){const t=(sira-gecen)/l;rotaO.position.set(ax+dx*t,0.018,ay+dy*t);rotaO.scale.setScalar(0.03*Math.min(1,(sira-0.4)*4+0.2));rotaO.updateMatrix();im.setMatrixAt(n++,rotaO.matrix);sira+=ARA}gecen+=l}
+  if(!W.rotaYon)W.rotaYon=[U(hedef.x),U(hedef.y)];W.rotaUzun=gecen;im.count=n;im.instanceMatrix.needsUpdate=true}
+function yonlendirme(){W.rota=new THREE.InstancedMesh(rotaGeo,rotaMat,ROTA_N);W.rota.count=0;W.rota.frustumCulled=false;W.rota.renderOrder=1;world.add(W.rota);updateRota(1);
+  W.yolCatlak=W.cracks.length;W.yolAnahtar=hasKey;damla(hasKey?[]:catlakYolu());
   const k=W.ok=new THREE.Group();k.position.set(U(door.x),1.3,Math.min(U(door.y)+0.1,13.2));part(k,new THREE.ConeGeometry(0.085,0.15,4),okMat,0,0,0,Math.PI,Math.PI/4);part(k,Box(0.045,0.13,0.045),okMat,0,0.13,0);k.traverse(o=>{o.castShadow=false});world.add(k);
   const h=W.halka=part(world,new THREE.TorusGeometry(0.17,0.008,8,40),M.gold,U(key.x),0.46,U(key.y));h.castShadow=false}
-function updateYon(dt){if(W.yolAnahtar!==hasKey||(!hasKey&&W.yolCatlak!==W.cracks.length)){W.yolCatlak=W.cracks.length;W.yolAnahtar=hasKey;damla(hasKey?[P,...path(P,door)]:catlakYolu())}
+function updateYon(dt){updateRota(dt);if(W.yolAnahtar!==hasKey||(!hasKey&&W.yolCatlak!==W.cracks.length)){W.yolCatlak=W.cracks.length;W.yolAnahtar=hasKey;damla(hasKey?[]:catlakYolu())}
   let y=99;for(const c of W.cracks)y=Math.min(y,Math.hypot(c.x+0.5-U(P.x),c.y+0.5-U(P.y)));const k=Math.max(0,Math.min(1,(2.4-y)/1.2)); // yaklaşık 3-4 metrede belirginleşir
   M.catlak.emissiveIntensity=state==='play'||state==='pause'?0.06+k*(0.62+0.12*Math.sin(clock*3)):0.3;
   M.gold.emissiveIntensity=0.34+0.2*Math.sin(clock*2.2);
@@ -172,7 +185,7 @@ function updateYon(dt){if(W.yolAnahtar!==hasKey||(!hasKey&&W.yolCatlak!==W.crack
 let odulBas=-1e9,odulK=false;
 function odul(){if(hasKey&&!odulK){odulBas=performance.now();if(lv<2)setTimeout(()=>beep(700,0.3),380)}odulK=hasKey;const odulT=(performance.now()-odulBas)/1000;if(!hasKey||odulT>1.6)return;
   const f=Math.max(0,1-odulT/0.7);if(f>0){const v=g.createRadialGradient(400,240,20,400,240,460);v.addColorStop(0,`rgba(255,214,120,${0.5*f})`);v.addColorStop(1,`rgba(242,160,51,${0.32*f})`);g.fillStyle=v;g.fillRect(0,0,800,480)}
-  g.globalAlpha=Math.max(0,Math.min(1,odulT*6,(1.6-odulT)*4));g.shadowColor='#000';g.shadowBlur=14;text(lv<2?'Kapı Açıldı!':'Son Anahtar!',400,165,40,'#ffd98a');text((lv+1)+'. anahtar sende',400,192,17);g.shadowBlur=0;g.globalAlpha=1}
+  g.globalAlpha=Math.max(0,Math.min(1,odulT*6,(1.6-odulT)*4));g.shadowColor='#000';g.shadowBlur=14;text('Kapı Açıldı!',400,165,40,'#ffd98a');text(lv<2?'Anahtar sende':'Anahtar sende · 5 numarayı kapıda bekle',400,192,17);g.shadowBlur=0;g.globalAlpha=1}
 // Kırılan taş ve süt damlaları (yalnızca görüntü).
 const bitGeo=new THREE.DodecahedronGeometry(0.6),dropGeo=new THREE.SphereGeometry(0.5,8,6);
 function bit(m,x,y,z,s){const o=new THREE.Mesh(m===M.milk?dropGeo:bitGeo,m);o.scale.set(s,s*(m===M.milk?1:0.75),s);o.position.set(x,y,z);o.v=new THREE.Vector3((x%1-0.5)*1.4,0.8+(x*7%1)*0.9,(z%1-0.5)*1.4);o.castShadow=true;o.life=1.4;world.add(o);W.bits.push(o);return o}
@@ -443,7 +456,7 @@ function lookingAt(){const dir=camera.getWorldDirection(v2),o=camera.position,be
 function edge(rgb,a){const v=g.createRadialGradient(400,240,190,400,240,480);v.addColorStop(0,`rgba(${rgb},0)`);v.addColorStop(1,`rgba(${rgb},${a})`);g.fillStyle=v;g.fillRect(0,0,800,480)}
 function drawHud(){if(state==='won')return drawEnd();if(state==='play')odul();
   if(state==='play'){edge('0,0,0',0.45);
-    if(inShadow(P)){edge('40,60,150',0.55);text('Gölgedesin: görünmezsin',400,36,14,'#a9b8ff')}
+    if(inShadow(P)){edge('40,60,150',0.55);text('Gölgedesin: görünmezsin',400,54,14,'#a9b8ff')}
     if(gerilim>0)edge('200,30,20',Math.min(1,gerilim/4)*(0.26+0.1*Math.sin(clock*7))); // süt izi telaşı
     for(const gd of guards)if(gd.alert>0){const k=Math.min(1,gd.alert/CFG.detect),a=Math.atan2(gd.y-P.y,gd.x-P.x)-look.yaw-Math.PI/2; // nöbetçinin yönü: yukarı = ön
       edge('200,30,20',(0.3+0.5*k)*(0.75+0.25*Math.sin(clock*14)));g.strokeStyle='#ff5a3c';g.lineWidth=5+6*k;g.beginPath();g.arc(400,240,96,a-0.32,a+0.32);g.stroke();
@@ -455,7 +468,9 @@ function drawHud(){if(state==='won')return drawEnd();if(state==='play')odul();
     if(!locked()&&!lockFail)text('Fareyi kilitlemek için tıkla',400,210,16,COL.torch)}
   const kutu=(x,y,w,h)=>{g.beginPath();g.roundRect(x,y,w,h,7);g.fillStyle='rgba(12,11,14,.74)';g.fill();g.strokeStyle='rgba(200,165,100,.45)';g.lineWidth=1;g.stroke()};
   kutu(12,10,232,44);text(LEVELS[lv].name,24,27,12,'#cdbf9f','left');text('Süt',24,46,14,COL.milk,'left');for(let i=0;i<CFG.maxMilk;i++){circle(60+i*17,41,6,i<milk?COL.milk:'rgba(244,241,228,.18)')}
-  text('Anahtar '+(lv+(hasKey?1:0))+'/3',130,46,14,COL.torch,'left');
+  text('Anahtar '+(hasKey?1:0)+'/1',130,46,14,COL.torch,'left');
+  if(state==='play'&&W.rotaYon){const a=Math.atan2(W.rotaYon[1]-U(P.y),W.rotaYon[0]-U(P.x))-look.yaw-Math.PI/2,ad=!hasKey?'Anahtar':lv<2?'Çıkış kapısı':'5 numara'; // rota göstergesi: ok yukarı = ön
+    kutu(305,10,190,28);g.save();g.translate(323,24);g.rotate(a+Math.PI/2);g.fillStyle=COL.torch;g.beginPath();g.moveTo(0,-9);g.lineTo(6.5,7);g.lineTo(0,3.5);g.lineTo(-6.5,7);g.fill();g.restore();text(ad+' · '+Math.round(W.rotaUzun*2.6)+' m',410,29,14,COL.torch)}
   const s=Math.ceil(timeLeft),acil=s<60;kutu(628,10,160,44);text('Kaçış için kalan süre',748,26,11,'#cdbf9f','right');text(String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0'),748,47,20,acil?'#ff6a4a':COL.milk,'right');
   g.strokeStyle='#d8b36a';g.fillStyle='#e8cf94';g.lineWidth=1.6;g.beginPath();g.moveTo(758,18);g.lineTo(776,18);g.moveTo(758,46);g.lineTo(776,46);g.moveTo(760,19);g.quadraticCurveTo(761,28,767,32);g.quadraticCurveTo(761,36,760,45);g.moveTo(774,19);g.quadraticCurveTo(773,28,767,32);g.quadraticCurveTo(773,36,774,45);g.stroke();
   {const k=timeLeft/CFG.time;g.beginPath();g.moveTo(767,31);g.lineTo(767-5*k,31-8*k);g.lineTo(767+5*k,31-8*k);g.fill();g.beginPath();g.moveTo(761,45);g.lineTo(773,45);g.lineTo(767,45-9*(1-k)-1);g.fill()} // kum saati
