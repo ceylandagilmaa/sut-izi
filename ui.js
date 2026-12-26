@@ -18,7 +18,7 @@ function drawIntro(){
     text('1122 · Gün doğmadan üç anahtarı bul, 5 numarayı yakala',400,130,15,'#d5d4e0');
     g.fillStyle='rgba(5,6,16,.78)';g.fillRect(0,388,800,92);
     text('Başlamak için tıkla',400,414,22,COL.torch);
-    text('WASD yürü · Shift sessiz · Sol tık süt dök · E al/doldur · R yeniden · P duraklat',400,440,14,'#d5d4e0');
+    text('WASD yürü · Fare bak · Sol tık süt dök · E al/doldur · Shift sessiz · R yeniden · Esc duraklat',400,440,14,'#d5d4e0');
     text('Bu hikâye kurgudur; Harput’un farklı çağlarını tek gecede buluşturur.',400,466,13,'#b9b8c8');return true}
   if(state==='story'){const t=storyT;drawScene();
     const nod=0.45*Math.max(0,Math.sin((t-STORY.nod)*2.6))*(t>STORY.nod&&t<STORY.shut?1:0);
@@ -43,4 +43,4 @@ function drawEnd(){
   g.fillStyle='rgba(5,6,16,.8)';g.fillRect(0,0,800,480);
   if(state==='lost'){text('5 numarayı kaçırdın.',400,195,40,COL.guard);text('Sonrakini bekle.',400,238,26);text(msg,400,272,17,'#b9b8c8');
     text('Hemen yeniden dene: R veya tık',400,318,18,COL.torch)}
-  else text('DURAKLATILDI (P)',400,240,32)}
+  else {text('DURAKLATILDI',400,230,32);text('Devam etmek için tıkla',400,270,18,COL.torch)}}
