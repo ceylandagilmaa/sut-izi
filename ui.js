@@ -2,24 +2,45 @@
 let ac;function beep(f,d=0.1,type='triangle',v=0.08){try{ac=ac||new AudioContext();const o=ac.createOscillator(),a=ac.createGain();
   o.type=type;o.frequency.value=f*(0.95+Math.random()*0.1);a.gain.setValueAtTime(v,ac.currentTime);a.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);
   o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+// Açılış (sn): durakta bekler → gözleri kapanır → Harput zindanında uyanır → oyun başlar. Tık: atla.
+const STORY={nod:2.5,shut:5.5,wake:7,open:8.5,legend:10.5,end:15};
+// Final (sn): at arabası kaleden uzaklaşır → gözler kapanır/açılır, durak → 5 numara gelir → yazılar.
+const WIN={shut:4.5,stop:5.5,bus:6.5,text:9.5};
+const ramp=(t,a,b)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k)};
+function eyelids(c){if(c<=0)return;g.fillStyle='#020208'; // c: 0 açık, 1 kapalı
+  for(const s of [1,-1]){const y=s>0?0:480,h=y+s*(300*c-60);g.beginPath();g.moveTo(-5,y-s*5);g.lineTo(-5,h);
+    g.quadraticCurveTo(400,h+s*120*c,805,h);g.lineTo(805,y-s*5);g.fill()}}
+function caption(t,y=440,s=20,c=COL.milk){g.font=`bold ${s}px Georgia,serif`;const w=g.measureText(t).width+36;
+  g.fillStyle='rgba(5,6,16,.72)';g.fillRect(400-w/2,y-s-6,w,s*1.9);text(t,400,y,s,c)}
 function drawIntro(){
   if(state==='menu'){drawScene();
-    text('SÜT İZİ',400,108,70);text('Harput Kalesi’nden Kaçış',400,146,24,COL.torch);
-    text('1122 · Gün doğmadan üç anahtarı bul',400,168,16,'#b9b8c8');
-    text('WASD yürü · Shift sessiz · Sol tık süt dök · E al/doldur · R yeniden · P duraklat',400,444,14,'#b9b8c8');
-    text('Başlamak için tıkla',400,416,22,COL.torch);text('Hikâye kurgudur.',400,468,11,COL.stone);return true}
-  if(state==='story'){drawScene();g.fillStyle='rgba(5,6,16,.82)';g.fillRect(0,0,800,480);
-    ['Fırat Üniversitesi durağı. 5 numara yine gecikti.','Beklerken gözlerin kapandı...','',
-     'Uyandığında Harput Kalesi’nin zindanındasın.','Yıl 1122.'].forEach((t,i)=>text(t,400,160+i*36,20));
-    text('Devam etmek için tıkla',400,400,18,COL.torch);return true}
+    text('SÜT İZİ',400,74,66);text('Harput Kalesi’nden Kaçış',400,106,22,COL.torch);
+    text('1122 · Gün doğmadan üç anahtarı bul, 5 numarayı yakala',400,130,15,'#d5d4e0');
+    g.fillStyle='rgba(5,6,16,.78)';g.fillRect(0,388,800,92);
+    text('Başlamak için tıkla',400,414,22,COL.torch);
+    text('WASD yürü · Shift sessiz · Sol tık süt dök · E al/doldur · R yeniden · P duraklat',400,440,14,'#d5d4e0');
+    text('Bu hikâye kurgudur; Harput’un farklı çağlarını tek gecede buluşturur.',400,466,13,'#b9b8c8');return true}
+  if(state==='story'){const t=storyT;drawScene();
+    const nod=0.45*Math.max(0,Math.sin((t-STORY.nod)*2.6))*(t>STORY.nod&&t<STORY.shut?1:0);
+    eyelids(t<STORY.wake?Math.max(nod,ramp(t,STORY.shut-1.2,STORY.shut)):1-ramp(t,STORY.wake,STORY.open));
+    if(t<STORY.nod)caption('Fırat Üniversitesi durağı. 5 numara yine gecikti.');
+    else if(t<STORY.wake)caption(t<STORY.shut?'Beklerken gözlerin kapanıyor...':'z z z',t<STORY.shut?440:250,t<STORY.shut?20:32);
+    else if(t<STORY.legend)caption('Yıl 1122. Harput Kalesi’nin zindanında uyandın.');
+    else{caption('Burası Süt Kalesi: su kıttı, harcı sütle karıldı.',408);caption('Çatlağa süt dök, taşlar yol versin. 5 numarayı kaçırma!',444,18,COL.torch)}
+    text('Atlamak için tıkla',785,24,13,'#b9b8c8','right');return true}
   return false}
 function drawEnd(){
   if(state==='play')return;
-  if(state==='won'){drawScene();g.fillStyle='rgba(5,6,16,.78)';g.fillRect(0,0,800,480);
-    text('KAÇTIN!',400,130,56,COL.torch);text('Durakta uyandın. 5 numara nihayet gelmiş.',400,175,20);
-    ['Süt Kalesi efsanesi','Su kıt, süt boldu; kalenin harcı sütle karıldı.','O yüzden taşları sütü hâlâ tanır.']
-      .forEach((t,i)=>text(t,400,240+i*30,i?17:21,i?COL.milk:COL.torch));
-    text('Kalan süre: '+Math.ceil(timeLeft)+' sn · Tekrar için tıkla',400,400,16);return}
-  g.fillStyle='rgba(5,6,16,.86)';g.fillRect(0,0,800,480);
-  if(state==='lost'){text('5 numarayı kaçırdın.',400,200,36,COL.guard);text(msg,400,240,18);text('Sonrakini bekle: R veya tık',400,290,18,COL.torch)}
+  if(state==='won'){const t=winT;drawScene();
+    eyelids(t<WIN.stop?ramp(t,WIN.shut-0.8,WIN.shut):1-ramp(t,WIN.stop,WIN.stop+1));
+    if(t<WIN.shut)return caption('At arabalı 5 numaraya yetiştin!');
+    if(t<WIN.text)return t>WIN.stop+0.5?caption('Durakta uyandın. 5 numara nihayet geliyor.'):undefined;
+    g.fillStyle='rgba(5,6,16,.62)';g.fillRect(0,0,800,218);
+    text('KAÇTIN!',400,62,52,COL.torch);text('Durakta uyandın. 5 numara nihayet geldi.',400,96,20);
+    text('Süt Kalesi efsanesi',400,134,19,COL.torch);text('Su kıt, süt boldu; kalenin harcı sütle karıldı.',400,160,16);
+    text('O yüzden taşları sütü hâlâ tanır.',400,184,16);
+    return caption('Kalan süre: '+Math.ceil(timeLeft)+' sn · Tekrar için tıkla',450,17)}
+  g.fillStyle='rgba(5,6,16,.8)';g.fillRect(0,0,800,480);
+  if(state==='lost'){text('5 numarayı kaçırdın.',400,195,40,COL.guard);text('Sonrakini bekle.',400,238,26);text(msg,400,272,17,'#b9b8c8');
+    text('Hemen yeniden dene: R veya tık',400,318,18,COL.torch)}
   else text('DURAKLATILDI (P)',400,240,32)}

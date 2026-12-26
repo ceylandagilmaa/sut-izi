@@ -34,7 +34,7 @@ function draw(){g.save();if(shake>0)g.translate(Math.random()*6-3,Math.random()*
   for(const m of trail){g.globalAlpha=Math.min(1,m.life/3);circle(m.x,m.y,m.puddle?11:4,COL.milk)}g.globalAlpha=1;
   for(const j of jars){circle(j.x,j.y+2,11,'#7a4a24');circle(j.x,j.y-7,6,COL.milk)}
   if(!hasKey){g.shadowColor=COL.torch;g.shadowBlur=12+6*Math.sin(clock*5);g.strokeStyle=COL.torch;g.lineWidth=4;g.beginPath();g.arc(key.x-5,key.y,6,0,7);g.moveTo(key.x+1,key.y);g.lineTo(key.x+13,key.y);g.lineTo(key.x+13,key.y+7);g.stroke();g.shadowBlur=0;g.lineWidth=1}
-  if(cart){if(cart.wait<=0)drawCart(door.x-4,door.y);else{g.strokeStyle=COL.torch;g.strokeRect(door.x-16,door.y-16,32,32);text('V numara: '+Math.ceil(cart.wait)+' sn',door.x,door.y-22,13,COL.torch)}}
+  if(cart){if(cart.wait<=0)drawCart(door.x-4,door.y);else{g.strokeStyle=COL.torch;g.strokeRect(door.x-16,door.y-16,32,32);text('5 numara: '+Math.ceil(cart.wait)+' sn',door.x,door.y-22,13,COL.torch)}}
   else{g.fillStyle=hasKey?COL.torch:'#5a3a1e';g.fillRect(door.x-14,door.y-16,28,32);g.fillStyle='#222';g.fillRect(door.x-14,door.y-6,28,3);g.fillRect(door.x-14,door.y+6,28,3)}
   drawDarkness();
   for(const gd of guards){g.fillStyle=gd.alert>0?'rgba(200,64,47,.45)':'rgba(242,160,51,.2)';g.beginPath();g.moveTo(gd.x,gd.y);
