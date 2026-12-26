@@ -22,5 +22,6 @@ earshot'un lisans notuna göre üretilen sesler üretene aittir; ticari kullanı
 | drip | `water/drop` | Kodla üretildi | earshot çıktısı, serbest |
 | guard_step1, guard_step2 | `step/tile` + `chain/rattle` | Kayıttan: step ve chain satırlarındaki kaynaklar | CC0 1.0 |
 | iron_door | `lock/key` + `gate/metal` | Kayıttan: BigSoundBank ([0037](https://bigsoundbank.com/interior-door-lock-s0037.html), [2358](https://bigsoundbank.com/grinding-metal-barrier-closure-1-s2358.html), [2357](https://bigsoundbank.com/grinding-metal-barrier-opening-3-s2357.html)) | CC0 1.0 |
+| drum | `kick/deep` + `tom/floor` | Kayıttan: Karoryfer Samples ([Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums)), 2,4 sn döngü | CC0 1.0 |
 
 Bir tasarımın birden çok kaydı varsa hepsi yazıldı.

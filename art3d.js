@@ -129,7 +129,18 @@ function hideZone(){for(const s of LEVELS[lv].shadows){const X=s.map(p=>p[0]+0.5
     const c=document.createElement('canvas');c.width=w*k;c.height=h*k;const x=c.getContext('2d');x.shadowColor='#000';x.shadowBlur=0.42*k;x.shadowOffsetX=5000; // şekil tuvalin dışında, içeri yalnızca bulanık gölgesi düşer
     x.beginPath();X.forEach((a,i)=>x.lineTo((a-x0)*k-5000,(Z[i]-z0)*k));x.closePath();x.fill();
     const f=new THREE.Mesh(new THREE.PlaneGeometry(w,h).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),color:'#02030a',opacity:0.82,transparent:true,depthWrite:false}));f.position.set(x0+w/2,0.012,z0+h/2);f.userData.own=f.userData.noGlow=true;world.add(f)}
-  if(lv!==2)return;const mn=make('minaret');mn.position.set(9.6,0,16.2);mn.scale.setScalar(1.8);mn.traverse(o=>{o.castShadow=false});world.add(mn)}
+  if(lv===1)return harputKalesi();
+  // Minare gölgesinin doğrultusunda, son anahtarın arkasında: bölüm başlarken karşıda görünür ve yolu gösterir.
+  const mn=make('minaret');mn.position.set(23,0,-3);mn.scale.setScalar(2.4);uzakIsik(mn,'#3b2a22');world.add(mn)}
+// Uzaktaki yapılar gece de seçilsin diye kendi malzemesiyle hafifçe parlar.
+function uzakIsik(g,renk){g.traverse(o=>{o.castShadow=false;if(o.isMesh&&o.material!==M.flame){o.material=o.material.clone();o.material.emissive.set(renk);o.userData.ownMat=true}})}
+// Bölüm 2: surların ardında, sarp kayanın üstünde Harput Kalesi (Süt Kalesi).
+function harputKalesi(){const g=new THREE.Group();part(g,new THREE.CylinderGeometry(6.5,10,4,9),M.stoneDark,0,2,0);
+  part(g,Box(10,2,0.8),M.stoneDark,0,4.9,2);for(let x=-4.8;x<5;x+=0.8)part(g,Box(0.42,0.4,0.8),M.stoneDark,x,6.1,2);
+  for(const [x,h,r] of [[-5,3.4,1],[-1.8,4.6,1.1],[1.9,3.8,1],[5,3,1]]){part(g,Cyl(r*0.9,r,h,12),M.stoneDark,x,4+h/2,2);
+    for(let i=0;i<8;i++)part(g,Box(0.36,0.4,0.3),M.stoneDark,x+Math.cos(i*0.785)*r*0.8,4.15+h,2+Math.sin(i*0.785)*r*0.8);
+    part(g,Box(0.2,0.42,0.1),M.flame,x,3.4+h,2+r*0.93)}
+  uzakIsik(g,'#1c1c30');g.traverse(o=>{if(o.userData.ownMat)o.material.fog=false});g.position.set(42,0,-9);g.rotation.y=-1.07;g.scale.setScalar(2);world.add(g)}
 // Bölüm 3: araba surun dışındaki yoldan gelir, gelince kapı açılır ve içeri girer.
 function updateCart(){const c=W.cart,on=!!cart;c.visible=on;const up=on&&cart.wait<=0?1:0;W.bars.scale.y+=((up?0.06:1)-W.bars.scale.y)*0.03;W.bars.position.y=1.25*(1-W.bars.scale.y);if(!on)return;
   const dx=U(door.x);if(cart.wait>0){W.in=0;const x=dx+0.5+cart.wait*0.45;W.cartX=W.cartX===undefined?x:W.cartX+(Math.min(W.cartX,x)-W.cartX)*0.1;
@@ -377,7 +388,7 @@ function updateTorches(dt){walkMap();
   for(const t of W.torches){const f=t.f=Math.sin(clock*11+t.x*2)*0.5+Math.sin(clock*23+t.z*3)*0.5;t.flame.scale.set((0.27-f*0.02)*t.s,(0.55+f*0.07)*t.s,1);t.d=W.dist[t.kare]??99}
   const near=[...W.torches].sort((a,b)=>a.d-b.d),cutD=Math.min(11,(near[V.torchLights]||{d:11}).d);
   for(const t of W.torches){const want=near.indexOf(t)<V.torchLights?clamp((cutD-t.d)/2.5+0.25,0,1)*(t.d<=11?1:0):0;t.on+=(want-t.on)*Math.min(1,dt*3)}
-  setLights(near.slice(0,V.torchLights).map(t=>[t.x+t.f*0.02,t.y,t.z,V.torch*(1+t.f*0.13)*t.on]));
+  setLights(near.slice(0,V.torchLights).map(t=>[t.x+t.f*0.02,t.y,t.z,V.torch*(cart?1.6:1)*(1+t.f*0.13)*t.on]));
   const sh=[...W.isik].sort((a,b)=>Math.hypot(a[0]-U(P.x),a[1]-U(P.y))-Math.hypot(b[0]-U(P.x),b[1]-U(P.y)));
   huzme.forEach((l,i)=>{const a=sh[i];l.intensity=0;if(!a)return;const u=Math.hypot(a[0]-U(P.x),a[1]-U(P.y));l.intensity=16*clamp((8-u)/3,0,1);l.position.set(a[0]-0.3,1.9,a[1]-0.25);l.target.position.set(a[0]+0.25,0,a[1]+0.2)});
   lantern.position.set(U(P.x)-Math.cos(look.yaw)*0.75-Math.sin(look.yaw)*0.45,1.0,U(P.y)-Math.sin(look.yaw)*0.75+Math.cos(look.yaw)*0.45)}
@@ -487,11 +498,12 @@ function drawStop(){const won=state==='won',t=won?winT:storyT,b=stop.girl,up=won
   pose(b,Math.min(1,sleepy),up<0.5);b.position.set(0.2+up*0.5,up<0.5?-0.2:0,-0.95+up*1.55);if(up>0){b.canlandir(0.016,up<1?1:0,up<1?0.02:0);pose(b,Math.min(1,sleepy),up<0.5)}b.rotation.set(0,up*-0.9,0);b.scale.setScalar(0.7);
   stop.bus.visible=won;stop.bus.position.set(-11+ramp(t,WIN.bus,WIN.text)*8.2,-0.05,2.9);
   if(won)aim(0,2,8.6,-0.6,1.15,0);else{const k=ramp(t,0,STORY.shut);aim(0.4-k*0.2,1.5,6-k*2.8,0.1,1.05-k*0.05,-0.9)}}
-// Zindanda uyanış: yerde yatar, gözünü açar, doğrulur; kamera omzunun arkasına geçer.
-function wakeUp(){const t=storyT,b=W.kiz,up=ramp(t,STORY.open+0.4,STORY.legend-0.2),k=ramp(t,STORY.legend-0.6,STORY.legend+1.6),x=U(P.x),z=U(P.y);
-  b.rotation.set(-Math.PI/2*(1-up),Math.PI/2-look.yaw,0);b.position.y=0.06*(1-up);b.poz(1-ramp(t,STORY.wake+1.2,STORY.open+0.4),false);b.visible=true;
-  v1.copy(camera.position);const a=(1-k)*2.5,e=0.55+0.25*(1-k);v2.set(x+Math.cos(look.yaw+Math.PI-a)*1.5,e,z+Math.sin(look.yaw+Math.PI-a)*1.5);
-  const q=camera.quaternion.clone();camera.position.copy(v2);camera.lookAt(x,0.12+0.35*up,z);camera.position.lerp(v1,k);camera.quaternion.slerp(q,k);camera.updateMatrixWorld()}
+// Zindanda uyanış, kızın gözünden: yerde sırtüstü tavana bakar, başını çevirir, doğrulup oturur, ayağa kalkar.
+// Göz kırptığı an (STORY.gec) kamera omzunun arkasına geçer.
+function wakeUp(){const t=storyT-STORY.wake,ilk=storyT<STORY.gec;W.kiz.visible=!ilk;canvas.style.filter=t<2.2?`blur(${(5*(1-ramp(t,0.3,2.2))).toFixed(1)}px)`:'';if(!ilk)return;
+  const otur=ramp(t,1.9,2.9),kalk=ramp(t,3.5,4.4),bak=Math.sin(ramp(t,0.9,1.9)*Math.PI),cevre=Math.sin(ramp(t,2.7,3.7)*Math.PI),zor=Math.sin(otur*Math.PI),nefes=Math.sin(t*2.4)*0.006;
+  camera.position.set(U(P.x)-Math.cos(look.yaw)*0.3*(1-otur),0.09+0.2*otur+(V.goz-0.29)*kalk-0.03*Math.sin(kalk*Math.PI*2)+nefes,U(P.y)-Math.sin(look.yaw)*0.3*(1-otur));
+  camera.rotation.set(1.15*(1-otur)-0.3*zor-0.22*Math.sin(kalk*Math.PI)+nefes,-look.yaw-Math.PI/2+0.45*bak*(1-otur)-0.4*cevre,0.32*(1-otur)+0.1*zor-0.05*Math.sin(kalk*Math.PI*2),'YXZ');camera.updateMatrixWorld()}
 
 window.drawScene=()=>{}; // menü/final arka planını artık 3D sahne çiziyor
 // ---------- gece göğü (2. ve 3. bölüm) ----------
@@ -514,7 +526,7 @@ window.draw=()=>{const now=performance.now(),dt=Math.min(0.05,(now-lastT)/1000);
     if(lv===0){mood(0,12,7,-9,18,-7,0.15,0.1);scene.fog.color.set('#0d0b10');scene.background.set('#050406');moon.intensity=0;sky.color.set('#b59a7c');sky.groundColor.set('#4a3828');sky.intensity=1.5}
     else{sky.color.set('#8c9ad6');sky.groundColor.set('#2a2430');mood(dawn,12.5,7.5,lv===1?-12:-9,16,lv===1?6.5:-7,1,0.028);moon.shadow.needsUpdate=(frame=(frame+1)%3)===0}
     outdoors.visible=lv>0;if(lv)updateSky(dawn);
-    updateWalls(dt);updateActors(dt);updateTrail();updateBits(dt);updateGirl(dt);updateCam(dt);updateTorches(dt);updateDust();if(state==='story')wakeUp()}
+    updateWalls(dt);updateActors(dt);updateTrail();updateBits(dt);updateGirl(dt);updateCam(dt);updateTorches(dt);updateDust();if(state==='story')wakeUp();else canvas.style.filter=''}
   render();g.clearRect(0,0,800,480);if(!drawIntro())drawHud()};
 loadModels();
 window.ANIM.load(1.7*V.boy,world).catch(e=>console.warn('animasyon yüklenemedi:',e));
