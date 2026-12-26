@@ -44,14 +44,14 @@ function tex(name,srgb){const t=texLoader.load(DOKU[name],()=>t.userData.kopya.f
   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t}
 const stone=(n,o)=>mat('#ffffff',{map:tex(n+'Map',true),normalMap:tex(n+'Normal'),roughnessMap:tex(n+'Rough'),roughness:1,vertexColors:true,...o});
 const M={wall:stone('wall',{color:'#c9c4c0'}),floor:stone('floor',{color:'#d8d0c8',roughness:0.5,normalScale:new THREE.Vector2(1.3,1.3)}), // zemin ıslak: düşük pürüz
-  crackWall:mat('#ffffff'),straw:mat('#b08a42',{roughness:1}),steel:mat('#4c4a50',{metalness:0.7,roughness:0.5}),
-  milk:mat(COL.milk,{emissive:COL.milk,emissiveIntensity:0.3,roughness:0.4}),
-  gold:mat(COL.torch,{emissive:COL.torch,emissiveIntensity:0.9,metalness:0.3,roughness:0.4}),
+  crackWall:mat('#ffffff'),straw:mat('#b08a42',{roughness:1}),hole:new THREE.MeshBasicMaterial({color:'#020204'}),steel:mat('#4c4a50',{metalness:0.7,roughness:0.5}),
+  rubble:mat('#8d8279',{roughness:1}),milk:mat('#d9d3c2',{emissive:COL.milk,emissiveIntensity:0.12,roughness:0.35}),
+  gold:mat(COL.torch,{emissive:COL.torch,emissiveIntensity:0.3,metalness:0.5,roughness:0.4}),
   flame:new THREE.MeshBasicMaterial({color:'#ff6a12'}),
   wood:mat('#6b4322'),darkWood:mat('#4a2f16'),clay:mat('#9a5c2c'),iron:mat('#9a9aa6',{metalness:0.6,roughness:0.45}),
   dress:mat('#2f8f83'),white:mat(COL.milk),sash:mat(COL.torch),skin:mat('#f2c9a0'),hair:mat('#4a2414'),
   bag:mat('#d98a24'),horse:mat('#5a3420'),mane:mat('#1c100a'),canvas:mat('#d8cdb0'),glass:mat('#26345e',{roughness:0.65}),
-  outside:new THREE.MeshBasicMaterial({color:'#1d2746'}),road:mat('#24242e'),pave:mat('#5c5b68'),bus:mat('#e6e2d4'),leaf:mat('#1b2440'),ribbon:mat(COL.guard),guard:mat(COL.guard),dark:mat('#221a22'),stoneDark:mat('#77747f')};
+  outside:new THREE.MeshBasicMaterial({color:'#0e1630'}),road:mat('#24242e'),pave:mat('#5c5b68'),bus:mat('#e6e2d4'),leaf:mat('#1b2440'),ribbon:mat(COL.guard),guard:mat(COL.guard),dark:mat('#221a22'),stoneDark:mat('#77747f')};
 
 Object.assign(M.crackWall,{map:M.wall.map,normalMap:M.wall.normalMap,roughnessMap:M.wall.roughnessMap,color:new THREE.Color('#fff4e2')});
 
@@ -138,7 +138,7 @@ function hideZone(){for(const s of LEVELS[lv].shadows){const pts=s.map(p=>mid(..
     for(const m of [f,e]){m.userData.own=m.userData.noGlow=true;world.add(m)}}
   const mn=make('minaret');mn.position.set(0.6,0,12.6);mn.scale.setScalar(2.7);mn.traverse(o=>{o.castShadow=false});world.add(mn)}
 // Bölüm 3: araba surun dışındaki yoldan gelir, gelince kapı açılır ve içeri girer.
-function updateCart(){const c=W.cart,on=!!cart;c.visible=on;const up=on&&cart.wait<=0?1:0;W.bars.position.y+=((up?2.3:0)-W.bars.position.y)*0.03;if(!on)return;
+function updateCart(){const c=W.cart,on=!!cart;c.visible=on;const up=on&&cart.wait<=0?1:0;W.bars.scale.y+=((up?0.06:1)-W.bars.scale.y)*0.03;W.bars.position.y=2.3*(1-W.bars.scale.y);if(!on)return;
   const dx=U(door.x);if(cart.wait>0){W.in=0;const x=dx+1+cart.wait*0.9;W.cartX=W.cartX===undefined?x:W.cartX+(Math.min(W.cartX,x)-W.cartX)*0.1;
     c.position.set(W.cartX,0,18);c.rotation.y=Math.PI;rollCart(c,W.cartX)}
   else{W.in=Math.min(1,W.in+0.012);const k=W.in*W.in*(3-2*W.in);c.position.set(W.cartX+(dx-W.cartX)*Math.min(1,k*2),0,18-k*2.6);c.rotation.y=Math.PI-Math.PI/2*Math.min(1,k*2);rollCart(c,k*4)}}
@@ -148,13 +148,13 @@ function gate(){const g=new THREE.Group();g.position.set(21.5,0,14.5);world.add(
   put(g,sign('5',0.5,0.5,'#4a2414',COL.torch,190),0,2.45,-0.52,0,Math.PI);
   part(world,new THREE.PlaneGeometry(70,24),tiled(M.floor,30,10),12,-0.02,26.9,-Math.PI/2).material.color.set('#6d6458')}
 // Kırılan taş ve süt damlaları (yalnızca görüntü).
-const bitGeo=Box(1,1,1);
-function bit(m,x,y,z,s){const o=new THREE.Mesh(bitGeo,m);o.scale.setScalar(s);o.position.set(x,y,z);o.v=new THREE.Vector3((x%1-0.5)*2.5,1.5+(x*7%1)*1.5,(z%1-0.5)*2.5);o.castShadow=true;o.life=1.4;world.add(o);W.bits.push(o);return o}
+const bitGeo=new THREE.DodecahedronGeometry(0.6),dropGeo=new THREE.SphereGeometry(0.5,8,6);
+function bit(m,x,y,z,s){const o=new THREE.Mesh(m===M.milk?dropGeo:bitGeo,m);o.scale.set(s,s*(m===M.milk?1:0.75),s);o.position.set(x,y,z);o.v=new THREE.Vector3((x%1-0.5)*2.5,1.5+(x*7%1)*1.5,(z%1-0.5)*2.5);o.castShadow=true;o.life=1.4;world.add(o);W.bits.push(o);return o}
 function updateBits(dt){W.bits=W.bits.filter(o=>{if(o.wait>0){o.wait-=dt;o.visible=o.wait<=0;return true}o.life-=dt;if(o.life<=0){world.remove(o);return false}
   o.v.y-=9*dt;o.position.addScaledVector(o.v,dt);if(o.position.y<o.scale.x/2){o.position.y=o.scale.x/2;o.v.set(0,0,0)}else o.rotation.x+=dt*6;return true})}
 
 // ---------- models/*.glb : dosya varsa basit şeklin yerine geçer ----------
-const HEIGHT={minaret:4.4,key:0.75,jar:0.6,arch:1.6,door:1.35,guard:1.25},models={};
+const HEIGHT={minaret:4.4,key:0.75,jar:0.6,arch:1.6,door:1.35,guard:1.55},models={};
 function fit(obj,sx,sy=sx,sz=sx){const g=new THREE.Group();obj.scale.set(obj.scale.x*sx,obj.scale.y*sy,obj.scale.z*sz);
   const b=new THREE.Box3().setFromObject(obj),c=b.getCenter(new THREE.Vector3());
   obj.position.x-=c.x;obj.position.z-=c.z;obj.position.y-=b.min.y;g.add(obj);return g}
@@ -198,9 +198,9 @@ function build(){
         if(roof)ceil.quad([x+a,H,y+b],[0.25,0,0],[0,0,0.25],[0,-1,0],q=>[q[0]/TS,q[2]/TS],q=>corner(q[0],q[2])*0.8)}}
   W.walls=walls.mesh(M.wall);W.floor=floor.mesh(M.floor);if(roof)ceil.mesh(M.wall);
   if(models.wall){W.walls.visible=false;useWallModel()}
-  map.forEach((r,y)=>r.forEach((c,x)=>{if(c==='C')W.cracks.push(crack(x,y));if(c==='#'&&y>0&&tile(x,y+1)==='.'&&x%5===2)W.torches.push(torch(x,y))}));
+  map.forEach((r,y)=>r.forEach((c,x)=>{if(c==='C')W.cracks.push(crack(x,y));if(c==='#'&&tile(x,y+1)==='.'&&x%5===2)W.torches.push(torch(x,y))}));
   for(const j of jars){const o=at(make('jar'),j);o.scale.setScalar(1.3);part(o,Cyl(0.17,0.17,0.03),M.milk,0,0.57,0);world.add(o)}
-  W.key=at(make('key'),key);world.add(W.key);
+  W.key=at(make('key'),key);W.key.scale.setScalar(0.62);world.add(W.key);
   W.door=new THREE.Group();W.door.position.set(U(door.x),0,13.93);W.door.rotation.y=Math.PI;W.door.scale.setScalar(1.45);
   if(lv<2){W.door.add(make('arch'));W.hinge=new THREE.Group();W.hinge.position.x=-0.4;const leaf=make('door');leaf.position.x=0.4;W.hinge.add(leaf);W.door.add(W.hinge);
     part(W.door,new THREE.PlaneGeometry(0.82,1.42),M.outside,0,0.71,-0.03).castShadow=false}
@@ -208,7 +208,7 @@ function build(){
   world.add(W.door);
   for(const gd of guards){const body=make('guard');body.scale.setScalar(models.guard?1:1.02);world.add(body);W.guards.push({body,beam:beam(),step:0})}
   if(lv===1)hideZone();if(lv===2){W.cart=buildCart();W.cart.scale.setScalar(1.35);world.add(W.cart)}
-  if(window.dekor)dekor();
+  dekor();
   W.girlPos={x:P.x,y:P.y,step:0};moon.shadow.needsUpdate=true}
 function useWallModel(){const cells=[];map.forEach((r,y)=>r.forEach((c,x)=>{if(isWall(x,y))cells.push([x,y])}));models.wall.updateMatrixWorld(true);
   models.wall.traverse(o=>{if(!o.isMesh)return;const im=new THREE.InstancedMesh(o.geometry,o.material,cells.length),m=new THREE.Matrix4();im.castShadow=im.receiveShadow=true;im.frustumCulled=false;
@@ -218,7 +218,8 @@ const crackGeo=Box(1,V.wallH,1).translate(0,V.wallH/2,0);
 const ZIG=[[[-0.12,2.45],[0.14,2.1],[-0.1,1.75],[0.12,1.35],[-0.16,0.95],[0.06,0.5],[-0.04,0]],[[0.14,2.1],[0.38,1.85]],[[-0.1,1.75],[-0.36,1.5],[-0.3,1.2]],[[0.12,1.35],[0.4,1.05],[0.34,0.75]],[[-0.16,0.95],[-0.42,0.6]]];
 function crack(x,y){const g=new THREE.Group();g.position.set(x+0.5,0,y+0.5);part(g,crackGeo,M.crackWall);
   for(const [dx,dy] of SIDES){if(tile(x+dx,y+dy)!=='.')continue;const f=new THREE.Group();f.rotation.y=Math.atan2(dx,dy);g.add(f);
-    for(const z of ZIG)for(let i=1;i<z.length;i++){const [a,b]=[z[i-1],z[i]];part(f,Box(Math.hypot(b[0]-a[0],b[1]-a[1])+0.02,0.028,0.02),M.milk,(a[0]+b[0])/2,(a[1]+b[1])/2,0.5,0,0,Math.atan2(b[1]-a[1],b[0]-a[0])).castShadow=false}
+    for(const [n,q] of ZIG.entries()){const z=[q[0]];for(let i=1;i<q.length;i++)for(let k=1;k<=4;k++)z.push([q[i-1][0]+(q[i][0]-q[i-1][0])*k/4+(k<4?noise(i,k,n)*0.09-0.045:0),q[i-1][1]+(q[i][1]-q[i-1][1])*k/4+(k<4?noise(k,i,n)*0.07-0.035:0)]);
+     for(let i=1;i<z.length;i++){const [a,b]=[z[i-1],z[i]];part(f,Box(Math.hypot(b[0]-a[0],b[1]-a[1])+0.006,(n?0.008:0.015)+noise(i,n)*0.01,0.012),M.milk,(a[0]+b[0])/2,(a[1]+b[1])/2,0.5,0,0,Math.atan2(b[1]-a[1],b[0]-a[0])).castShadow=false}}
     part(f,new THREE.CircleGeometry(0.2,20),M.milk,-0.04,0.012,0.58,-Math.PI/2).castShadow=false}
   world.add(g);return {x,y,h:1,g}}
 const flameTex=(()=>{const c=document.createElement('canvas');c.width=64;c.height=128;const x=c.getContext('2d');x.translate(32,88);x.scale(1,2.1);
@@ -227,12 +228,35 @@ const flameTex=(()=>{const c=document.createElement('canvas');c.width=64;c.heigh
 const fire=new THREE.SpriteMaterial({map:flameTex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});glowExtra.add(fire);
 function torch(x,y){const g=new THREE.Group();g.position.set(x+0.5,1.55,y+1);
   part(g,Cyl(0.045,0.028,0.5,10),M.darkWood,0,-0.05,0.13,0.35);part(g,Cyl(0.065,0.05,0.09,10),M.steel,0,0.17,0.21,0.35);part(g,Box(0.12,0.2,0.03),M.steel,0,-0.12,0.015);part(g,new THREE.TorusGeometry(0.05,0.012,6,12),M.steel,0,-0.1,0.1,Math.PI/2);
-  const flame=new THREE.Sprite(fire);flame.center.set(0.5,0.25);flame.position.set(0,0.22,0.23);g.add(flame);world.add(g);return {x,y,g,flame,on:0}}
+  const flame=new THREE.Sprite(fire);flame.center.set(0.5,0.25);flame.position.set(0,0.22,0.23);g.add(flame);world.add(g);return {x,y,g,flame,on:1}}
+
+// ---------- süs: zincir, parmaklık, saman, mazgal (oynanışa karışmaz) ----------
+function scatter(geo,m,list,shadow=true){if(!list.length)return;const im=new THREE.InstancedMesh(geo,m,list.length);list.forEach((x,i)=>im.setMatrixAt(i,x));im.castShadow=im.receiveShadow=shadow;im.frustumCulled=false;im.userData.ownGeo=true;world.add(im)}
+function dekor(){const links=[],bars=[],holes=[],frames=[],straw=[],merlons=[],d=new THREE.Object3D(),f=new THREE.Object3D();f.add(d);
+  const add=(list,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx)=>{d.position.set(x,y,z);d.rotation.set(rx,ry,rz);d.scale.set(sx,sy,sz);f.updateMatrixWorld(true);list.push(d.matrixWorld.clone())};
+  map.forEach((r,y)=>r.forEach((c,x)=>{
+    if(!isWall(x,y)){if(c!=='.'||lv===2&&y>12)return;const near=SIDES.find(([a,b])=>isWall(x+a,y+b));f.position.set(x+0.5,0,y+0.5);f.rotation.y=0; // saman yığını
+      if(near&&noise(x,y,21)>(lv?0.94:0.84))for(let i=0;i<130;i++){const a=noise(i,x,y)*6.283,q=Math.sqrt(noise(i,y,x+3))*0.42;add(straw,near[0]*0.2+Math.cos(a)*q,0.012+(0.42-q)*0.3*noise(i,7),near[1]*0.2+Math.sin(a)*q,noise(i,1)*0.5-0.25,noise(i,2)*3.14,noise(i,3)*0.4-0.2,1,1,0.6+noise(i,4)*0.8)}return}
+    let faces=0;for(const [a,b] of SIDES){if(tile(x+a,y+b)!=='.')continue;faces++;f.position.set(x+0.5+a*0.5,0,y+0.5+b*0.5);f.rotation.y=Math.atan2(a,b); // duvar yüzü: +Z dışarı
+      if((b===1&&x%5===2)||Math.hypot(x+a-U(door.x),y+b-U(door.y))<2.5)continue;const n=noise(x+a*3,y+b*5,31);
+      if(n>0.86&&!lv){for(const s of [-0.18,0.2])for(let i=0,L=9+noise(x,s*9,2)*9|0;i<L;i++)add(links,s,2.2-i*0.062,0.05,0,i%2?1.57:0,0,1,1.35,1)}
+      else if(n<(lv?0.07:0.15)){add(holes,0,1.55,0.004);for(let i=0;i<5;i++)add(bars,-0.26+i*0.13,1.55,0.045,0,0,0,1,0.86,1);for(const h of [1.32,1.78])add(bars,0,h,0.05,0,0,1.5708,0.8,0.68,0.8);
+        for(const s of [-1,1]){add(frames,0,1.55+s*0.47,0.03,0,0,0,0.86,0.12,0.14);add(frames,s*0.38,1.55,0.03,0,0,0,0.1,0.84,0.14)}}}
+    if(lv&&(x+y)%2===0&&(faces||x===0||y===0||x===map[0].length-1||y===map.length-1)){f.position.set(x+0.5,0,y+0.5);f.rotation.y=0;add(merlons,0,V.wallH+0.22,0,0,0,0,0.62,0.44,0.62)}}));
+  scatter(new THREE.TorusGeometry(0.026,0.007,5,10),M.steel,links,false);scatter(Cyl(0.016,0.016,1,6),M.steel,bars,false);scatter(new THREE.PlaneGeometry(0.7,0.86),M.hole,holes,false);
+  scatter(Box(1,1,1),M.rubble,frames,false);scatter(Box(0.009,0.007,0.26),M.straw,straw,false);scatter(Box(1,1,1),M.crackWall,merlons)}
+// Havada süzülen toz: hep oyuncunun çevresinde.
+const DUST=170,dustPos=new Float32Array(DUST*3).map((_,i)=>noise(i,8)*(i%3===1?2.6:7));
+const dust=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:'#ffcf98',size:0.02,transparent:true,opacity:0.4,blending:THREE.AdditiveBlending,depthWrite:false,
+  map:(()=>{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d'),q=x.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'#fff');q.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=q;x.fillRect(0,0,32,32);return new THREE.CanvasTexture(c)})()}));
+dust.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(DUST*3),3));dust.frustumCulled=false;dust.userData.noGlow=true;scene.add(dust);
+function updateDust(){const a=dust.geometry.attributes.position,c=camera.position,wrap=(v,o,s)=>o+((v-o)%s+s*1.5)%s-s/2;
+  for(let i=0;i<DUST;i++){const j=i*3;a.setXYZ(i,wrap(dustPos[j]+Math.sin(clock*0.2+i)*0.4+clock*0.03,c.x,7),(dustPos[j+1]+Math.sin(clock*0.15+i*2)*0.15+clock*0.015*(i%3-1)+260)%2.6,wrap(dustPos[j+2]+Math.cos(clock*0.17+i)*0.4,c.z,7))}a.needsUpdate=true}
 
 // ---------- nöbetçi feneri: gerçek ışık + havada görünen hüzme (kuralın kullandığı yön ve açı) ----------
 const beamGeo=(()=>{const g=new THREE.ConeGeometry(Math.tan(CFG.fov*0.8),1,28,6,true).translate(0,-0.5,0).rotateX(-Math.PI/2),p=g.attributes.position,c=[]; // ucu fenerde, +Z'ye açılır
   for(let i=0;i<p.count;i++){const k=Math.pow(Math.max(0,1-p.getZ(i)),1.6);c.push(k,k,k)}g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));return g})();
-function beam(){const m=new THREE.Mesh(beamGeo,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0.16,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+function beam(){const m=new THREE.Mesh(beamGeo,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0.1,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
   m.userData.noGlow=true;m.userData.ownMat=true;m.frustumCulled=false;world.add(m);return m}
 function updateLamps(){const order=guards.map((gd,i)=>[dist(gd,P),gd,W.guards[i]]).sort((a,b)=>a[0]-b[0]);
   lamps.forEach((l,i)=>{const o=order[i];l.intensity=0;if(!o)return;const gd=o[1],c=Math.cos(gd.dir),s=Math.sin(gd.dir),x=U(gd.x)+c*0.52-s*-0.28,z=U(gd.y)+s*0.52+c*-0.28,hot=gd.alert>0;
@@ -260,7 +284,7 @@ const hands=new THREE.Group();hands.scale.setScalar(0.35);camera.add(hands);hand
     for(let i=0;i<4;i++)part(h,new THREE.CapsuleGeometry(0.017,0.07,4,8),M.skin,-s*(0.055),0.045-i*0.03,-0.045+i*0.006,0,0,Math.PI/2);part(h,new THREE.CapsuleGeometry(0.02,0.06,4,8),M.skin,-s*0.02,0.065,0.0,0.5,0,s*0.6);return a};
   hands.right=arm(0.42,0.62,-0.75,1);hands.left=arm(0.13,-0.32,-0.8,-1);
   const t=hands.bag=new THREE.Group();t.position.set(0.28,-0.33,-0.82);hands.add(t);const leather=mat('#7a4a28',{roughness:0.7}); // süt tulumu
-  part(t,Ball(0.15),leather).scale.set(0.95,0.8,1.05);part(t,Ball(0.1),leather,0.02,-0.02,0.13);part(t,Cyl(0.035,0.06,0.12,12),leather,-0.03,0.1,-0.12,-0.7);
+  part(t,Ball(0.15),leather,0.01,-0.01,0.05).scale.set(0.88,0.78,1.35);part(t,Cyl(0.035,0.06,0.12,12),leather,-0.03,0.1,-0.12,-0.7);
   part(t,new THREE.TorusGeometry(0.04,0.012,6,14),M.sash,-0.03,0.135,-0.15,0.85);hands.milk=part(t,Cyl(0.034,0.034,0.02,12),M.white,-0.03,0.15,-0.165,-0.7);
   for(let i=0;i<5;i++)part(t,Box(0.012,0.02,0.012),M.sash,0,0.121-Math.abs(i-2)*0.004,-0.05+i*0.035);
   hands.spout=new THREE.Object3D();hands.spout.position.set(-0.03,0.17,-0.19);t.add(hands.spout);hands.traverse(o=>{o.castShadow=false;o.receiveShadow=false})}
@@ -270,10 +294,10 @@ function updateEyes(dt){const s=W.girlPos,d=Math.hypot(P.x-s.x,P.y-s.y);s.x=P.x;
   camera.position.set(U(P.x)-Math.sin(look.yaw)*side+(Math.random()-0.5)*q,eyeY+Math.abs(Math.cos(bob))*V.bob*sway+Math.sin(clock*1.7)*0.004+(Math.random()-0.5)*q,U(P.y)+Math.cos(look.yaw)*side);
   camera.rotation.set(look.pitch,-look.yaw-Math.PI/2,Math.sin(bob)*0.004*sway,'YXZ');
   hands.pour=Math.max(0,hands.pour-dt*1.5);const p=Math.sin(Math.min(1,hands.pour*1.25)*Math.PI*0.5)*(hands.pour>0?1:0);
-  hands.visible=true;hands.position.set(Math.sin(bob)*0.006*sway,-Math.abs(Math.cos(bob))*0.006*sway+p*0.03-(low?0.01:0),-p*0.025);hands.bag.rotation.set(-p*1.15,0,p*0.25);hands.bag.position.y=-0.33+p*0.07;hands.right.position.y=p*0.05;hands.left.position.y=p*0.03;
+  hands.visible=true;hands.position.set(Math.sin(bob)*0.006*sway,-Math.abs(Math.cos(bob))*0.006*sway+p*0.03-(low?0.01:0),-p*0.025);hands.bag.rotation.set(-p*1.15,0,p*0.25);hands.bag.position.y=-0.33+p*0.07;hands.right.position.y=p*0.06;hands.left.position.y=-p*0.05;
   hands.milk.visible=milk>0;camera.updateMatrixWorld()}
 function updateWalls(dt){W.cracks=W.cracks.filter(c=>{if(map[c.y][c.x]==='C')return true;
-    if(!c.open){c.open=true;for(let i=0;i<34;i++)bit(M.crackWall,c.x+noise(i,1),0.2+noise(i,2)*2.2,c.y+noise(i,3),0.07+noise(i,4)*0.16);for(let i=0;i<30;i++)bit(M.milk,c.x+noise(i,5),0.4+noise(i,7)*1.8,c.y+noise(i,6),0.03)}
+    if(!c.open){c.open=true;for(let i=0;i<40;i++)bit(M.rubble,c.x+noise(i,1),0.2+noise(i,2)*2.2,c.y+noise(i,3),0.03+noise(i,4)*0.09);for(let i=0;i<30;i++)bit(M.milk,c.x+noise(i,5),0.4+noise(i,7)*1.8,c.y+noise(i,6),0.03)}
     c.h-=dt*1.7;c.g.position.y=-(1-c.h)*V.wallH;c.g.rotation.z=(1-c.h)*0.06;if(c.h>0)return true;world.remove(c.g);return false})}
 
 // ---------- her kare ----------
@@ -285,7 +309,7 @@ function updateActors(dt){
   updateLamps();
   const danger=Math.max(0,...guards.map(gd=>gd.alert))/CFG.detect;beatT-=dt; // kalp atışı
   if(state==='play'&&danger>0.02&&beatT<=0){beatT=0.75-0.4*danger;beep(58,0.13,'sine',0.35);setTimeout(()=>beep(48,0.16,'sine',0.28),130)}
-  W.key.visible=!hasKey;W.key.rotation.y=clock*1.2;W.key.position.y=0.55+Math.sin(clock*2)*0.04;
+  W.key.visible=!hasKey;W.key.rotation.y=clock*1.2;W.key.position.y=0.68+Math.sin(clock*2)*0.04;
   W.hinge.rotation.y+=((hasKey?-1.7:0)-W.hinge.rotation.y)*(1-Math.exp(-4*dt));if(W.cart)updateCart()}
 // Meşale ışığı yürüme uzaklığına göre açılır: duvarın arkasındaki oda ışık sızdırmaz.
 function walkMap(){const f=(P.x/T|0)+','+(P.y/T|0)+W.cracks.length;if(f===W.from)return;W.from=f;const d=W.dist={},q=[[P.x/T|0,P.y/T|0]];d[q[0]]=0;
@@ -347,7 +371,7 @@ const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),V.bloom,0.5,0);glow.addPa
 const final=new EffectComposer(renderer,target());final.addPass(new RenderPass(scene,camera));
 const mix=new ShaderPass(new THREE.ShaderMaterial({uniforms:{base:{value:null},glow:{value:null}},
   vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'uniform sampler2D base,glow;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(base,u).rgb+texture2D(glow,u).rgb,1.);}'}),'base');
+  fragmentShader:'uniform sampler2D base,glow;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(base,u).rgb+texture2D(glow,u).rgb*.55,1.);}'}),'base');
 final.addPass(mix);final.addPass(new OutputPass());
 const black=new THREE.MeshBasicMaterial({color:0,fog:false}),glows=glowExtra;[M.milk,M.gold,M.flame].forEach(m=>glows.add(m));
 function render(){const undo=[],bg=scene.background;
@@ -360,7 +384,7 @@ function render(){const undo=[],bg=scene.background;
 
 // ---------- hikâye sahneleri ----------
 const castle=new THREE.Group(),stop=new THREE.Group();scene.add(castle,stop);
-function tiled(m,x,y){const c=m.clone();c.vertexColors=false;for(const k of ['map','normalMap','roughnessMap']){const t=c[k]=m[k].clone();m[k].userData.kopya.push(t);t.repeat.set(x,y)}return c}
+function tiled(m,x,y){const c=m.clone();c.vertexColors=false;for(const k of ['map','normalMap','roughnessMap']){const t=c[k]=m[k].clone();if(!m[k].image)t.version=0;m[k].userData.kopya.push(t);t.repeat.set(x,y)}return c}
 { // Süt Kalesi: menü ve kaçış
   const wall=tiled(M.wall,8,1.1),tower=tiled(M.wall,3,1.5);
   part(castle,new THREE.PlaneGeometry(60,40),tiled(M.floor,26,17),0,0,0,-Math.PI/2).material.color.set('#8d8894');
@@ -418,12 +442,12 @@ function updateSky(dawn){outdoors.position.set(U(P.x),0,U(P.y));dome.material.co
 let lastT=0;
 window.draw=()=>{const now=performance.now(),dt=Math.min(0.05,(now-lastT)/1000);lastT=now;resize(state==='play'?dt*1000:0);
   castle.visible=state==='menu'||(state==='won'&&winT<WIN.stop);stop.visible=(state==='story'&&storyT<STORY.wake)||(state==='won'&&winT>=WIN.stop);world.visible=!castle.visible&&!stop.visible;
-  if(!world.visible){lens(38);hands.visible=false;outdoors.visible=false;lamps.forEach(l=>l.intensity=0);lantern.intensity=1.6;moon.shadow.needsUpdate=true;castle.visible?drawCastle():drawStop()}
-  else{if(builtMap!==map)build();lens(V.fov);lantern.intensity=0.7;const dawn=lv===2?0.25+0.75*(1-timeLeft/CFG.time):0;
-    if(lv===0){mood(0,12,7,-9,18,-7,0.15,0.075);moon.intensity=0;sky.intensity=V.ambient*0.75}
+  dust.visible=world.visible;if(!world.visible){lens(38);hands.visible=false;outdoors.visible=false;lamps.forEach(l=>l.intensity=0);lantern.intensity=1.6;moon.shadow.needsUpdate=true;castle.visible?drawCastle():drawStop()}
+  else{if(builtMap!==map)build();lens(V.fov);lantern.intensity=lv?1.1:1.7;const dawn=lv===2?0.25+0.75*(1-timeLeft/CFG.time):0;
+    if(lv===0){mood(0,12,7,-9,18,-7,0.15,0.075);moon.intensity=0;sky.intensity=V.ambient*3.4}
     else{mood(dawn,12.5,7.5,lv===1?-12:-9,16,lv===1?6.5:-7,1,0.028);moon.shadow.needsUpdate=(frame=(frame+1)%3)===0}
     outdoors.visible=lv>0;if(lv)updateSky(dawn);
-    updateWalls(dt);updateActors(dt);updateTrail();updateBits(dt);updateEyes(dt);updateTorches(dt);if(state==='story')wakeUp()}
+    updateWalls(dt);updateActors(dt);updateTrail();updateBits(dt);updateEyes(dt);updateTorches(dt);updateDust();if(state==='story')wakeUp()}
   render();g.clearRect(0,0,800,480);if(!drawIntro())drawHud()};
 loadModels();
 })();
