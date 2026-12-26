@@ -1,12 +1,12 @@
 // A: oynanış, nöbetçiler, kontroller
 // ---------- ayarlar (tasarımcı buradan değiştirir) ----------
 // Omuz kamerası: 1 kare (T=32 piksel) yaklaşık 2,6 metre. Hızlar buna göre düşük, süre ve iz ömürleri uzun.
-const CFG={time:600,speed:46,quiet:25,guardSpeed:23,chaseSpeed:30,view:135,fov:0.65,
-  detect:1.3,reach:75,use:52,maxMilk:3,prints:9,printLife:31,cartDelay:18,cartExtra:[8,6],seepLife:15,
+const CFG={time:300,speed:46,quiet:25,guardSpeed:23,chaseSpeed:30,view:135,fov:0.65,
+  detect:1.3,reach:75,use:52,maxMilk:3,prints:9,printLife:31,cartDelay:10,cartExtra:[5,4],seepLife:15,
   mouse:0.0022,startYaw:[0,-0.5,0]};
 const look={yaw:0,pitch:0}; // bakış: yaw nöbetçinin dir açısıyla aynı düzende (0 = doğu)
 const cv=document.getElementById('c'),g=cv.getContext('2d'),keys={};g.scale(2,2); // yazılar net olsun: 1600×960 tuval, 800×480 koordinat
-let state='menu',lv=0,map,P,guards,milk,trail,timeLeft=CFG.time,levelStart=CFG.time,hasKey,key,door,jars,cart,msg='',msgT=0,clock=0,prints=0,stepD=0,mouse={x:0,y:0},shake=0,storyT=0,winT=0;
+let state='menu',lv=0,map,P,guards,milk,trail,timeLeft=CFG.time,levelStart=CFG.time,hasKey,key,door,jars,cart,msg='',msgT=0,clock=0,prints=0,stepD=0,mouse={x:0,y:0},shake=0,storyT=0,winT=0,lostT=0;
 const mid=(x,y)=>({x:x*T+16,y:y*T+16}),tile=(x,y)=>(map[y|0]||[])[x|0]||'#';
 const solid=(px,py)=>{const c=tile(px/T,py/T);return c==='#'||c==='C'};
 const free=(x,y,r)=>!solid(x-r,y-r)&&!solid(x+r,y-r)&&!solid(x-r,y+r)&&!solid(x+r,y+r);
@@ -28,7 +28,7 @@ function walk(gd,to,sp,dt){if(!gd.goal||dist(gd.goal,to)>8||!gd.path.length){gd.
   gd.dir=Math.atan2(n.y-gd.y,n.x-gd.x);const s=Math.min(sp*dt,d);gd.x+=Math.cos(gd.dir)*s;gd.y+=Math.sin(gd.dir)*s}
 function canSee(gd,p,range){const d=dist(gd,p);let a=Math.atan2(p.y-gd.y,p.x-gd.x)-gd.dir;a=Math.atan2(Math.sin(a),Math.cos(a));
   return d<range&&Math.abs(a)<CFG.fov&&sees(gd,p)}
-function lose(why){state='lost';msg=why;shake=0.3;beep(90,0.6,'sawtooth',0.15)}
+function lose(why){lostT=0;state='lost';msg=why;shake=0.3;beep(90,0.6,'sawtooth',0.15)}
 function pour(){const t={x:mouse.x,y:mouse.y};if(dist(P,t)>CFG.reach)return say('Çok uzak: daha yakına ya da yere bak.',1.5);
   if(!milk)return say('Süt yok. Küpten doldur (E).',2);
   const tx=t.x/T|0,ty=t.y/T|0;
@@ -40,6 +40,7 @@ function use(){const j=jars.find(j=>dist(P,j)<CFG.use);if(j){milk=CFG.maxMilk;be
     if(lv===2){cart={wait:CFG.cartDelay,late:0};timeLeft=Math.max(timeLeft,60);say('ALARM! At arabalı 5 numara yolda. Saklan!',4);beep(150,1,'square')}
     else say('Anahtar alındı. Kapıya!',2)}}
 function update(dt){clock+=dt;msgT-=dt;shake=Math.max(0,shake-dt);if(state==='won')winT+=dt;
+  if(state==='lost'&&(lostT+=dt)>3)return retry(); // kaybedince kendiliğinden yeniden başlar
   if(state==='story'&&(storyT+=dt)>STORY.end)restartAll();if(state!=='play')return;
   timeLeft-=dt;if(timeLeft<=0){timeLeft=0;return lose('Gün doğdu!')}
   let dx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),dy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);

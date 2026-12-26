@@ -34,6 +34,7 @@ const huzme=[0,1].map(()=>{const l=new THREE.SpotLight('#86aaff',0,4,0.3,0.7,0.8
 const torchPool=Array.from({length:V.torchLights},()=>{const l=new THREE.PointLight('#ff9440',0,6,1.5);scene.add(l);return l});
 const lantern=new THREE.PointLight('#ffd9b0',1.6,4.5,1.4);scene.add(lantern); // oyuncunun çevresi hep seçilsin
 
+const sutIsigi=new THREE.PointLight(COL.milk,0,3.5,1.5);scene.add(sutIsigi);
 function setLights(list){torchPool.forEach((l,i)=>{const a=list[i];l.intensity=a?a[3]:0;if(a){l.position.set(a[0],a[1],a[2]);l.color.set(a[4]||'#ff9440')}})}
 // dawn: 0 gece, 1 şafak. Ayın yönü sahneye göre verilir.
 const nightC=new THREE.Color(COL.night).multiplyScalar(0.35),dawnC=new THREE.Color('#7d5a6e'),moonC=new THREE.Color('#b4c4ff'),sunC=new THREE.Color('#ffb27a');
@@ -107,7 +108,7 @@ function wheel(parent,x,y,z,r){const w=new THREE.Group();w.position.set(x,y,z);p
 function buildCart(){const c=new THREE.Group();
   part(c,Box(1.3,0.1,0.8),M.wood,-0.35,0.42,0);for(const s of [-1,1])part(c,Box(1.3,0.24,0.05),M.wood,-0.35,0.56,s*0.4);part(c,Box(0.05,0.24,0.8),M.wood,-1,0.56,0);
   part(c,new THREE.CylinderGeometry(0.43,0.43,0.8,24,1,true,0,Math.PI),M.canvas.clone(),-0.6,0.68,0,0,0,Math.PI/2).material.side=THREE.DoubleSide;
-  put(c,sign('5 NUMARA',0.8,0.24,'#4a2414',COL.milk,36),-0.35,0.56,0.435);put(c,sign('5 NUMARA',0.8,0.24,'#4a2414',COL.milk,36),-0.35,0.56,-0.435,0,Math.PI);
+  put(c,sign('V · 5 NUMARA',0.8,0.24,'#4a2414',COL.milk,30),-0.35,0.56,0.435);put(c,sign('V · 5 NUMARA',0.8,0.24,'#4a2414',COL.milk,30),-0.35,0.56,-0.435,0,Math.PI);
   put(c,sign('5',0.34,0.34,'#4a2414',COL.torch,190),-0.6,1.115,0,-Math.PI/2);
   c.wheels=[];for(const x of [-0.8,0.1])for(const s of [-1,1])c.wheels.push(wheel(c,x,0.27,s*0.48,0.26));
   for(const s of [-1,1])part(c,Cyl(0.025,0.025,1.1,8),M.darkWood,0.75,0.48,s*0.2,0,0,Math.PI/2);
@@ -359,6 +360,8 @@ function updateWalls(dt){W.cracks=W.cracks.filter(c=>{if(map[c.y][c.x]==='C')ret
 const turn=(from,to,k)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*k;
 let beatT=0;
 function updateActors(dt){
+  const sizinti=trail.find(m=>m.seep);sutIsigi.intensity=sizinti?0.8+5*Math.max(0,sizinti.life-CFG.seepLife+2)/2:0;
+  if(sizinti)sutIsigi.position.set(U(sizinti.x),0.7,U(sizinti.y));
   guards.forEach((gd,i)=>{const w=W.guards[i],b=w.body,d=w.x===undefined?0:Math.hypot(gd.x-w.x,gd.y-w.y);w.x=gd.x;w.y=gd.y;w.step+=d*0.36;
     at(b,gd).rotation.y=turn(b.rotation.y,Math.PI/2-gd.dir,1-Math.exp(-14*dt));b.position.y=Math.abs(Math.sin(w.step))*0.01;if(b.legs){b.legs[0].rotation.x=Math.sin(w.step)*0.5;b.legs[1].rotation.x=-Math.sin(w.step)*0.5}});
   updateLamps();

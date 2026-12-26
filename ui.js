@@ -3,7 +3,7 @@ let ac;function beep(f,d=0.1,type='triangle',v=0.08){try{ac=ac||new AudioContext
   o.type=type;o.frequency.value=f*(0.95+Math.random()*0.1);a.gain.setValueAtTime(v,ac.currentTime);a.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);
   o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 // Açılış (sn): durakta bekler → gözleri kapanır → Harput zindanında uyanır → oyun başlar. Tık: atla.
-const STORY={nod:2.5,shut:5.5,wake:7,open:8.5,legend:10.5,end:15};
+const STORY={nod:1.5,shut:3.5,wake:4.5,open:5.8,legend:7,end:10};
 // Final (sn): at arabası kaleden uzaklaşır → gözler kapanır/açılır, durak → 5 numara gelir → yazılar.
 const WIN={shut:4.5,stop:5.5,bus:6.5,text:9.5};
 const ramp=(t,a,b)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k)};
@@ -42,5 +42,5 @@ function drawEnd(){
     return caption('Kalan süre: '+Math.ceil(timeLeft)+' sn · Tekrar için tıkla',450,17)}
   g.fillStyle='rgba(5,6,16,.8)';g.fillRect(0,0,800,480);
   if(state==='lost'){text('5 numarayı kaçırdın.',400,195,40,COL.guard);text('Sonrakini bekle.',400,238,26);text(msg,400,272,17,'#b9b8c8');
-    text('Hemen yeniden dene: R veya tık',400,318,18,COL.torch)}
+    text('Yeniden başlıyor... (hemen için R veya tık)',400,318,18,COL.torch)}
   else {text('DURAKLATILDI',400,230,32);text('Devam etmek için tıkla',400,270,18,COL.torch)}}
