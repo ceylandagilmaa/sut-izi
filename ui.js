@@ -1,130 +1,46 @@
-// ui.js — Ekran akışı, başlangıç rüya sahnesi, HUD, V numara uyarısı, kazanma/kaybetme ekranları
-
-window.UI = (() => {
-  const $ = id => document.getElementById(id);
-
-  function setActiveScreen(name) {
-    ['titleScreen', 'chapterScreen', 'howScreen', 'pauseScreen', 'loseScreen', 'winScreen'].forEach(id => {
-      const el = $(id);
-      if (el) el.classList.toggle('hidden', id !== name);
-    });
-    const hud = $('hud');
-    if (hud) hud.classList.toggle('hidden', name !== null);
-  }
-
-  function showChapter(level) {
-    $('chapTag').textContent = level.tag;
-    $('chapTitle').textContent = level.title;
-    $('chapQuote').textContent = level.quote;
-    $('chapLore').textContent = level.lore;
-    setActiveScreen('chapterScreen');
-  }
-
-  function formatTime(sec) {
-    const s = Math.max(0, Math.ceil(sec));
-    const m = Math.floor(s / 60);
-    const r = s % 60;
-    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-  }
-
-  function updateHUD(state) {
-    $('hudLevel').textContent = state.level.shortName;
-
-    // Anahtar göstergesi
-    const keysEl = $('hudKeys');
-    const gotCount = state.keysCollectedTotal;
-    keysEl.innerHTML = [0, 1, 2].map(i => `<span class="keyPip ${i < gotCount ? 'got' : ''}"></span>`).join('');
-
-    // Süt hakkı (en fazla 3)
-    const milkEl = $('hudMilk');
-    milkEl.innerHTML = [0, 1, 2].map(i => `<span class="milkPip ${i < state.player.milk ? 'full' : ''}"></span>`).join('');
-
-    // Zamanlayıcı
-    const tEl = $('hudTimer');
-    tEl.textContent = formatTime(state.timeLeft);
-    tEl.classList.toggle('warn', state.timeLeft <= 90 && state.timeLeft > 40);
-    tEl.classList.toggle('crit', state.timeLeft <= 40);
-
-    // Ayaklarda süt izi & gölge gizlenme rozetleri
-    $('wetBadge').classList.toggle('hidden', state.player.wetSteps <= 0);
-    $('shadowBadge').classList.toggle('hidden', !state.inShadow);
-
-    // V At Arabası durumu (Bölüm 3)
-    const vEl = $('vCartBanner');
-    if (state.vCart && state.vCart.active) {
-      vEl.classList.remove('hidden');
-      if (state.vCart.state === 'arrived') {
-        vEl.classList.add('arrived');
-        vEl.textContent = 'V NUMARA GELDİ — AT ARABASINA BİN (E)';
-      } else if (state.vCart.delayedFlash > 0) {
-        vEl.classList.remove('arrived');
-        vEl.textContent = `V numara: Gecikiyor… (${Math.ceil(state.vCart.eta)} sn)`;
-      } else {
-        vEl.classList.remove('arrived');
-        vEl.textContent = `V numara yaklaşıyor: ${Math.ceil(state.vCart.eta)} sn`;
-      }
-    } else {
-      vEl.classList.add('hidden');
-    }
-
-    // Bağlam ipucu
-    const promptEl = $('contextPrompt');
-    if (state.contextHint) {
-      promptEl.textContent = state.contextHint;
-      promptEl.classList.remove('hidden');
-    } else {
-      promptEl.classList.add('hidden');
-    }
-
-    // Kısa mesaj (toast)
-    const toastEl = $('toastMsg');
-    if (state.toastTimer > 0 && state.toastText) {
-      toastEl.textContent = state.toastText;
-      toastEl.classList.remove('hidden');
-    } else {
-      toastEl.classList.add('hidden');
-    }
-  }
-
-  function showLose(reasonText, subText) {
-    $('loseReason').textContent = reasonText;
-    $('loseSub').textContent = subText;
-    setActiveScreen('loseScreen');
-  }
-
-  function showWin(elapsedSec, footprintsCount) {
-    $('statTime').textContent = formatTime(elapsedSec);
-    $('statKeys').textContent = '3/3';
-    $('statPrints').textContent = String(footprintsCount);
-    setActiveScreen('winScreen');
-  }
-
-  function bindButtons(handlers) {
-    $('playBtn').addEventListener('click', handlers.onStart);
-    $('howBtn').addEventListener('click', () => setActiveScreen('howScreen'));
-    $('closeHowBtn').addEventListener('click', () => setActiveScreen('titleScreen'));
-    $('chapterScreen').addEventListener('click', handlers.onAdvanceChapter);
-    $('pauseBtn').addEventListener('click', handlers.onTogglePause);
-    $('resumeBtn').addEventListener('click', handlers.onTogglePause);
-    $('restartBtn').addEventListener('click', handlers.onRestartLevel);
-    $('pauseRestartBtn').addEventListener('click', handlers.onRestartLevel);
-    $('pauseMenuBtn').addEventListener('click', handlers.onGoMenu);
-    $('retryBtn').addEventListener('click', handlers.onRestartLevel);
-    $('loseMenuBtn').addEventListener('click', handlers.onGoMenu);
-    $('playAgainBtn').addEventListener('click', handlers.onStart);
-    $('winMenuBtn').addEventListener('click', handlers.onGoMenu);
-    $('muteBtn').addEventListener('click', () => {
-      const muted = handlers.onToggleMute();
-      $('muteBtn').textContent = muted ? 'Ses: Kapalı' : 'Ses: Açık';
-    });
-  }
-
-  return {
-    setActiveScreen,
-    showChapter,
-    updateHUD,
-    showLose,
-    showWin,
-    bindButtons
-  };
-})();
+// C: ses, menü, hikâye ve bitiş ekranları
+let ac;function beep(f,d=0.1,type='triangle',v=0.08){try{ac=ac||new AudioContext();const o=ac.createOscillator(),a=ac.createGain();
+  o.type=type;o.frequency.value=f*(0.95+Math.random()*0.1);a.gain.setValueAtTime(v,ac.currentTime);a.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);
+  o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+// Açılış (sn): durakta bekler → gözleri kapanır → Harput zindanında uyanır → oyun başlar. Tık: atla.
+const STORY={nod:1.5,shut:3.5,wake:4.5,open:5.8,legend:7,end:10};
+// Final (sn): at arabası kaleden uzaklaşır → gözler kapanır/açılır, durak → 5 numara gelir → yazılar.
+const WIN={shut:4.5,stop:5.5,bus:6.5,text:9.5};
+const ramp=(t,a,b)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k)};
+function eyelids(c){if(c<=0)return;g.fillStyle='#020208'; // c: 0 açık, 1 kapalı
+  for(const s of [1,-1]){const y=s>0?0:480,h=y+s*(300*c-60);g.beginPath();g.moveTo(-5,y-s*5);g.lineTo(-5,h);
+    g.quadraticCurveTo(400,h+s*120*c,805,h);g.lineTo(805,y-s*5);g.fill()}}
+function caption(t,y=440,s=20,c=COL.milk){g.font=`bold ${s}px Georgia,serif`;const w=g.measureText(t).width+36;
+  g.fillStyle='rgba(5,6,16,.72)';g.fillRect(400-w/2,y-s-6,w,s*1.9);text(t,400,y,s,c)}
+function drawIntro(){
+  if(state==='menu'){drawScene();
+    text('SÜT İZİ',400,74,66);text('Harput Kalesi’nden Kaçış',400,106,22,COL.torch);
+    text('1122 · Gün doğmadan üç anahtarı bul, 5 numarayı yakala',400,130,15,'#d5d4e0');
+    g.fillStyle='rgba(5,6,16,.78)';g.fillRect(0,388,800,92);
+    text('Başlamak için tıkla',400,414,22,COL.torch);
+    text('WASD yürü · Fare bak · Sol tık süt dök · E al/doldur · Shift sessiz · R yeniden · Esc duraklat',400,440,14,'#d5d4e0');
+    text('Bu hikâye kurgudur; Harput’un farklı çağlarını tek gecede buluşturur.',400,466,13,'#b9b8c8');return true}
+  if(state==='story'){const t=storyT;drawScene();
+    const nod=0.45*Math.max(0,Math.sin((t-STORY.nod)*2.6))*(t>STORY.nod&&t<STORY.shut?1:0);
+    eyelids(t<STORY.wake?Math.max(nod,ramp(t,STORY.shut-1.2,STORY.shut)):1-ramp(t,STORY.wake,STORY.open));
+    if(t<STORY.nod)caption('Fırat Üniversitesi durağı. 5 numara yine gecikti.');
+    else if(t<STORY.wake)caption(t<STORY.shut?'Beklerken gözlerin kapanıyor...':'z z z',t<STORY.shut?440:250,t<STORY.shut?20:32);
+    else if(t<STORY.legend)caption('Yıl 1122. Harput Kalesi’nin zindanında uyandın.');
+    else{caption('Burası Süt Kalesi: su kıttı, harcı sütle karıldı.',408);caption('Çatlağa süt dök, taşlar yol versin. 5 numarayı kaçırma!',444,18,COL.torch)}
+    text('Atlamak için tıkla',785,24,13,'#b9b8c8','right');return true}
+  return false}
+function drawEnd(){
+  if(state==='play')return;
+  if(state==='won'){const t=winT;drawScene();
+    eyelids(t<WIN.stop?ramp(t,WIN.shut-0.8,WIN.shut):1-ramp(t,WIN.stop,WIN.stop+1));
+    if(t<WIN.shut)return caption('At arabalı 5 numaraya yetiştin!');
+    if(t<WIN.text)return t>WIN.stop+0.5?caption('Durakta uyandın. 5 numara nihayet geliyor.'):undefined;
+    g.fillStyle='rgba(5,6,16,.62)';g.fillRect(0,0,800,218);
+    text('KAÇTIN!',400,62,52,COL.torch);text('Durakta uyandın. 5 numara nihayet geldi.',400,96,20);
+    text('Süt Kalesi efsanesi',400,134,19,COL.torch);text('Su kıt, süt boldu; kalenin harcı sütle karıldı.',400,160,16);
+    text('O yüzden taşları sütü hâlâ tanır.',400,184,16);
+    return caption('Kalan süre: '+Math.ceil(timeLeft)+' sn · Tekrar için tıkla',450,17)}
+  g.fillStyle='rgba(5,6,16,.8)';g.fillRect(0,0,800,480);
+  if(state==='lost'){text('5 numarayı kaçırdın.',400,195,40,COL.guard);text('Sonrakini bekle.',400,238,26);text(msg,400,272,17,'#b9b8c8');
+    text('Yeniden başlıyor... (hemen için R veya tık)',400,318,18,COL.torch)}
+  else {text('DURAKLATILDI',400,230,32);text('Devam etmek için tıkla',400,270,18,COL.torch)}}
