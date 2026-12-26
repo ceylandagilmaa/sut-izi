@@ -17,5 +17,10 @@ earshot'un lisans notuna göre üretilen sesler üretene aittir; ticari kullanı
 | horse_cart | `horse/trot` + `horse/neigh` | Kayıttan: BigSoundBank ([0610](https://bigsoundbank.com/horse-trotting-s0610.html), [0284](https://bigsoundbank.com/neighing-of-a-horse-1-s0284.html), [0863](https://bigsoundbank.com/horse-neighing-3-s0863.html)) | CC0 1.0 |
 | win | `win/fanfare` (arp) | Arp notaları kayıttan: [VCSL](https://github.com/sgossner/VCSL) | CC0 1.0 |
 | wind | `wind/window` | Kodla üretildi, 12 sn kesintisiz döngü | earshot çıktısı, serbest |
+| torch | `fire/camp` | Kayıttan: Joseph Sardin, BigSoundBank ([0987](https://bigsoundbank.com/big-branching-fire-1-s0987.html)), 20 sn kesintisiz döngü | CC0 1.0 |
+| chain | `chain/rattle` | Kayıttan: BigSoundBank ([0361](https://bigsoundbank.com/medium-chain-2-s0361.html), [0360](https://bigsoundbank.com/medium-chain-1-s0360.html), [0357](https://bigsoundbank.com/small-chain-3-s0357.html)) | CC0 1.0 |
+| drip | `water/drop` | Kodla üretildi | earshot çıktısı, serbest |
+| guard_step1, guard_step2 | `step/tile` + `chain/rattle` | Kayıttan: step ve chain satırlarındaki kaynaklar | CC0 1.0 |
+| iron_door | `lock/key` + `gate/metal` | Kayıttan: BigSoundBank ([0037](https://bigsoundbank.com/interior-door-lock-s0037.html), [2358](https://bigsoundbank.com/grinding-metal-barrier-closure-1-s2358.html), [2357](https://bigsoundbank.com/grinding-metal-barrier-opening-3-s2357.html)) | CC0 1.0 |
 
 Bir tasarımın birden çok kaydı varsa hepsi yazıldı.
