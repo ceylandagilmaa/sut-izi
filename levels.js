@@ -3,7 +3,7 @@ const T=32;
 const COL={night:'#141B3C',stone:'#6B6A75',milk:'#F4F1E4',torch:'#F2A033',guard:'#C8402F'};
 // # duvar  C çatlak duvar  . zemin  P oyuncu  K anahtar  D kapı  J süt küpü
 const LEVELS=[
-{name:'1. Harput Zindanı',hint:'Çatlak duvara tıkla: süt harcı yumuşatır. Anahtarı al (E), kapıya git.',
+{name:'1. Harput Zindanı',hint:'Önce küpten süt doldur (E), sonra çatlağa bakıp dök.',
  map:[
  '#########################',
  '#......#................#',
