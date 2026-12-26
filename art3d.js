@@ -50,7 +50,7 @@ const stone=(n,o)=>mat('#ffffff',{map:tex(n+'Map',true),normalMap:tex(n+'Normal'
 const M={wall:stone('wall',{color:'#dcc7ab'}),floor:stone('floor',{color:'#e6cfb2',roughness:0.72,normalScale:new THREE.Vector2(1.5,1.5)}),
   kemer:stone('wall',{color:'#cdb89c',vertexColors:false}),ahsap:stone('wood',{color:'#c49a72',vertexColors:false}),
   crackWall:mat('#ffffff'),straw:mat('#b08a42',{roughness:1}),gok:new THREE.MeshBasicMaterial({color:'#7fa4f0'}),hole:new THREE.MeshBasicMaterial({color:'#020204'}),steel:mat('#4c4a50',{metalness:0.7,roughness:0.5}),
-  rubble:mat('#7d6c5a',{roughness:1}),milk:mat('#d9d3c2',{emissive:COL.milk,emissiveIntensity:0.12,roughness:0.35}),
+  rubble:mat('#7d6c5a',{roughness:1}),catlak:mat('#8d8677',{emissive:COL.milk,emissiveIntensity:0.07,roughness:0.5}),milk:mat('#d9d3c2',{emissive:COL.milk,emissiveIntensity:0.12,roughness:0.35}),
   gold:mat(COL.torch,{emissive:COL.torch,emissiveIntensity:0.3,metalness:0.5,roughness:0.4}),
   flame:new THREE.MeshBasicMaterial({color:'#ff6a12'}),
   wood:mat('#6b4322'),darkWood:mat('#4a2f16'),clay:mat('#9a5c2c'),iron:mat('#9a9aa6',{metalness:0.6,roughness:0.45}),
@@ -124,11 +124,10 @@ function buildBus(){const b=new THREE.Group();part(b,Box(4.4,1.45,1.3),M.bus,0,1
   put(b,sign('5 NUMARA',1.5,0.3,'#14141c',COL.torch,36),-0.2,1.7,0.68);return b}
 
 // Bölüm 2: minarenin gölgesi saklanma yeridir; öbür gölgelerden ayrılsın diye koyu ve çerçeveli.
-function hideZone(){for(const s of LEVELS[lv].shadows){const pts=s.map(p=>mid(...p)),sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(U(p.x),-U(p.y))));
-    const o={transparent:true,depthWrite:false};
-    const f=new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({...o,color:'#02030a',opacity:0.8}));f.position.y=0.012;
-    const e=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(U(p.x),0.016,U(p.y)))),new THREE.LineBasicMaterial({...o,color:'#8fa4ff',opacity:0.7}));
-    for(const m of [f,e]){m.userData.own=m.userData.noGlow=true;world.add(m)}}
+function hideZone(){for(const s of LEVELS[lv].shadows){const X=s.map(p=>p[0]+0.5),Z=s.map(p=>p[1]+0.5),x0=Math.min(...X)-1,z0=Math.min(...Z)-1,w=Math.max(...X)+1-x0,h=Math.max(...Z)+1-z0,k=36;
+    const c=document.createElement('canvas');c.width=w*k;c.height=h*k;const x=c.getContext('2d');x.shadowColor='#000';x.shadowBlur=0.42*k;x.shadowOffsetX=5000; // şekil tuvalin dışında, içeri yalnızca bulanık gölgesi düşer
+    x.beginPath();X.forEach((a,i)=>x.lineTo((a-x0)*k-5000,(Z[i]-z0)*k));x.closePath();x.fill();
+    const f=new THREE.Mesh(new THREE.PlaneGeometry(w,h).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),color:'#02030a',opacity:0.82,transparent:true,depthWrite:false}));f.position.set(x0+w/2,0.012,z0+h/2);f.userData.own=f.userData.noGlow=true;world.add(f)}
   const mn=make('minaret');mn.position.set(0.6,0,12.6);mn.scale.setScalar(1.6);mn.traverse(o=>{o.castShadow=false});world.add(mn)}
 // Bölüm 3: araba surun dışındaki yoldan gelir, gelince kapı açılır ve içeri girer.
 function updateCart(){const c=W.cart,on=!!cart;c.visible=on;const up=on&&cart.wait<=0?1:0;W.bars.scale.y+=((up?0.06:1)-W.bars.scale.y)*0.03;W.bars.position.y=1.25*(1-W.bars.scale.y);if(!on)return;
@@ -196,6 +195,7 @@ function build(){
   W.walls=walls.mesh(M.wall);W.floor=floor.mesh(M.floor);if(roof)ceil.mesh(M.wall);
   if(models.wall){W.walls.visible=false;useWallModel()}
   map.forEach((r,y)=>r.forEach((c,x)=>{if(c==='C')W.cracks.push(crack(x,y));if(c==='#'&&tile(x,y+1)==='.'&&x%5===2)W.torches.push(torch(x,y))}));
+  for(const t of AVLU[lv].mesale)W.torches.push(torch(...t));
   for(const j of jars){const o=at(make('jar'),j);o.scale.setScalar(0.62);part(o,Cyl(0.17,0.17,0.03),M.milk,0,0.57,0);world.add(o)}
   W.key=at(make('key'),key);W.key.scale.setScalar(0.34);world.add(W.key);
   W.door=new THREE.Group();W.door.position.set(U(door.x),0,13.93);W.door.rotation.y=Math.PI;W.door.scale.setScalar(0.95);
@@ -205,7 +205,7 @@ function build(){
   world.add(W.door);
   for(const gd of guards){const body=make('guard');body.scale.setScalar(models.guard?0.46:0.44);world.add(body);W.guards.push({body,beam:beam(),step:0})}
   if(lv===1)hideZone();if(lv===2){W.cart=buildCart();W.cart.scale.setScalar(0.68);world.add(W.cart)}
-  dekor();
+  dekor();window.MESALE=W.torches;
   W.kiz=buildGirl('harput');world.add(W.kiz);W.kiz.rotation.y=Math.PI/2-look.yaw;W.golge=new THREE.Mesh(blobGeo,blobMat);W.golge.userData.noGlow=true;world.add(W.golge);kam.d=V.uzak;kam.pour=0;
   W.girlPos={x:P.x,y:P.y,step:0};moon.shadow.needsUpdate=true}
 function useWallModel(){const cells=[];map.forEach((r,y)=>r.forEach((c,x)=>{if(isWall(x,y))cells.push([x,y])}));models.wall.updateMatrixWorld(true);
@@ -218,16 +218,16 @@ const ZIG=[[[-0.12,2.45],[0.14,2.1],[-0.1,1.75],[0.12,1.35],[-0.16,0.95],[0.06,0
 function crack(x,y){const g=new THREE.Group();g.position.set(x+0.5,0,y+0.5);part(g,crackGeo,M.crackWall);const HK=W.H/2.6;
   for(const [dx,dy] of SIDES){if(tile(x+dx,y+dy)!=='.')continue;const f=new THREE.Group();f.rotation.y=Math.atan2(dx,dy);f.scale.y=HK;g.add(f);
     for(const [n,q] of ZIG.entries()){const z=[q[0]];for(let i=1;i<q.length;i++)for(let k=1;k<=4;k++)z.push([q[i-1][0]+(q[i][0]-q[i-1][0])*k/4+(k<4?noise(i,k,n)*0.09-0.045:0),q[i-1][1]+(q[i][1]-q[i-1][1])*k/4+(k<4?noise(k,i,n)*0.07-0.035:0)]);
-     for(let i=1;i<z.length;i++){const [a,b]=[z[i-1],z[i]];part(f,Box(Math.hypot(b[0]-a[0],b[1]-a[1])+0.006,(n?0.008:0.015)+noise(i,n)*0.01,0.012),M.milk,(a[0]+b[0])/2,(a[1]+b[1])/2,0.5,0,0,Math.atan2(b[1]-a[1],b[0]-a[0])).castShadow=false}}
-    part(f,new THREE.CircleGeometry(0.2,20),M.milk,-0.04,0.012,0.58,-Math.PI/2).castShadow=false}
+     for(let i=1;i<z.length;i++){const [a,b]=[z[i-1],z[i]];part(f,Box(Math.hypot(b[0]-a[0],b[1]-a[1])+0.006,(n?0.008:0.015)+noise(i,n)*0.01,0.012),M.catlak,(a[0]+b[0])/2,(a[1]+b[1])/2,0.5,0,0,Math.atan2(b[1]-a[1],b[0]-a[0])).castShadow=false}}
+    part(f,new THREE.CircleGeometry(0.2,20),M.catlak,-0.04,0.012,0.58,-Math.PI/2).castShadow=false}
   world.add(g);return {x,y,h:1,g}}
 const flameTex=(()=>{const c=document.createElement('canvas');c.width=64;c.height=128;const x=c.getContext('2d');x.translate(32,88);x.scale(1,2.1);
   const q=x.createRadialGradient(0,0,1,0,0,30);q.addColorStop(0,'#fff2c0');q.addColorStop(0.25,'#ffb040');q.addColorStop(0.6,'rgba(255,90,10,.55)');q.addColorStop(1,'rgba(255,50,0,0)');
   x.fillStyle=q;x.beginPath();x.moveTo(0,-41);x.quadraticCurveTo(30,-8,20,10);x.quadraticCurveTo(0,24,-20,10);x.quadraticCurveTo(-30,-8,0,-41);x.fill();const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
 const fire=new THREE.SpriteMaterial({map:flameTex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});glowExtra.add(fire);
-function torch(x,y){const g=new THREE.Group();g.position.set(x+0.5,0.82,y+1);g.scale.setScalar(0.62);
+function torch(x,y,a=0,b=1){const g=new THREE.Group();g.position.set(x+0.5+a*0.5,0.82,y+0.5+b*0.5);g.rotation.y=Math.atan2(a,b);g.scale.setScalar(0.62);
   part(g,Cyl(0.045,0.028,0.5,10),M.darkWood,0,-0.05,0.13,0.35);part(g,Cyl(0.065,0.05,0.09,10),M.steel,0,0.17,0.21,0.35);part(g,Box(0.12,0.2,0.03),M.steel,0,-0.12,0.015);part(g,new THREE.TorusGeometry(0.05,0.012,6,12),M.steel,0,-0.1,0.1,Math.PI/2);
-  const flame=new THREE.Sprite(fire);flame.center.set(0.5,0.25);flame.position.set(0,0.22,0.23);g.add(flame);world.add(g);return {x:x+0.5,y:1.0,z:y+1.3,kare:[x,y+1],g,flame,on:1,s:1}}
+  const flame=new THREE.Sprite(fire);flame.center.set(0.5,0.25);flame.position.set(0,0.22,0.23);g.add(flame);world.add(g);return {x:x+0.5+a*0.8,y:1.0,z:y+0.5+b*0.8,kare:[x+a,y+b],g,flame,on:1,s:1}}
 // Zincirle asılı ateş kâsesi; ikinci zincir duvara sarkar.
 const kaseGeo=()=>new THREE.LatheGeometry([[0.0,-0.045],[0.06,-0.04],[0.12,-0.01],[0.15,0.03],[0.155,0.035],[0.145,0.032],[0.1,0.0],[0,-0.012]].map(a=>new THREE.Vector2(...a)),28);
 function kase(x,z,links,add){const g=new THREE.Group(),h=1.02,top=W.tavan(x,z);g.position.set(x,h,z);part(g,kaseGeo(),M.steel);part(g,new THREE.TorusGeometry(0.152,0.008,6,28),M.steel,0,0.034,0,Math.PI/2);
@@ -238,9 +238,23 @@ function kase(x,z,links,add){const g=new THREE.Group(),h=1.02,top=W.tavan(x,z);g
     for(let i=0;i<n;i++){const t=i/n,sag=-1.5*t*(1-t),y0=top-0.06+(1.18-top)*t+sag*0.55,eg=(1.18-top)-1.5*(1-2*t)*0.55;add(x+(X-x)*t,y0,z+(Z-z)*t,Math.PI/2-Math.atan2(eg,l),yaw,i%2?1.57:0)}}
   const flame=new THREE.Sprite(fire);flame.center.set(0.5,0.2);flame.position.y=0.02;g.add(flame);world.add(g);return {x,y:h+0.22,z,kare:[Math.floor(x),Math.floor(z)],g,flame,on:1,s:0.95}}
 
+// Avlu eşyası: [kare x, y, duvar yönü dx, dy, tür]. Duvara yapışık durur (en çok 0,28 kare), yolu ve nöbetçi rotasını kapatmaz.
+// tür: f fıçılar, s sandıklar, k karışık, o saman
+const AVLU=[{mesale:[],esya:[]},
+ {mesale:[[0,9,1,0],[24,9,-1,0]],esya:[[5,9,1,0,'k'],[19,8,-1,0,'f'],[8,1,0,-1,'s'],[1,5,-1,0,'f'],[1,8,-1,0,'o'],[12,13,0,1,'k'],[23,10,1,0,'s'],[16,8,1,0,'o'],[8,9,-1,0,'o'],[14,1,0,-1,'f']]},
+ {mesale:[[0,11,1,0]],esya:[[10,10,0,-1,'k'],[14,10,0,-1,'o'],[19,10,0,-1,'f'],[1,5,-1,0,'s'],[11,5,-1,0,'f'],[14,4,0,-1,'s'],[1,12,-1,0,'k'],[23,11,1,0,'s'],[7,12,-1,0,'o'],[16,12,-1,0,'f'],[21,10,0,-1,'o']]}];
+const ficiGeo=(()=>{const g=new THREE.LatheGeometry([[0,0],[0.1,0],[0.122,0.08],[0.13,0.16],[0.122,0.24],[0.1,0.32],[0.092,0.32],[0.09,0.3],[0,0.3]].map(p=>new THREE.Vector2(...p)),18),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getY(i)*0.5,u.getX(i)*1.4);return g})();
+const cemberGeo=()=>THREE.mergeGeometries([[0.05,0.119],[0.11,0.131],[0.21,0.131],[0.27,0.118]].map(([h,q])=>Cyl(q,q,0.018,18).translate(0,h,0)));
+const kutuGeo=()=>Box(1,0.85,1).translate(0,0.425,0),koseGeo=()=>THREE.mergeGeometries([[-1,-1],[-1,1],[1,-1],[1,1]].map(([i,k])=>Box(0.09,0.88,0.09).translate(i*0.48,0.43,k*0.48)));
+function avlu(add,f,straw){const F=[],K=[];for(const [x,y,a,b,t] of AVLU[lv].esya){f.position.set(x+0.5+a*0.5,0,y+0.5+b*0.5);f.rotation.y=Math.atan2(-a,-b); // +Z duvardan dışarı
+    const fici=(X,s)=>add(F,X,0,0.135,0,noise(x,y,X*9)*6,0,s),kutu=(X,Y,s,ry)=>add(K,X,Y,0.135,0,ry,0,s);
+    if(t==='f'){fici(-0.27,1);fici(0,0.88);fici(0.27,1)}if(t==='s'){kutu(-0.16,0,0.25,0.05);kutu(0.14,0,0.23,-0.08);kutu(-0.04,0.213,0.19,0.4)}if(t==='k'){fici(-0.24,1);kutu(0.05,0,0.24,0.06);kutu(0.05,0.204,0.16,0.5)}
+    if(t==='o'||t==='k')for(let i=0;i<(t==='o'?150:60);i++){const q=Math.sqrt(noise(i,y,x+3)),w=noise(i,x,y)*3.14;add(straw,Math.cos(w)*q*0.34,0.006+(1-q)*0.13*noise(i,7),0.03+Math.sin(w)*q*0.24,noise(i,1)*0.5-0.25,noise(i,2)*3.14,noise(i,3)*0.4-0.2,0.6,0.6,0.35+noise(i,4)*0.4)}}
+  scatter(ficiGeo.clone(),M.ahsap,F);scatter(cemberGeo(),M.steel,F,false);scatter(kutuGeo(),M.ahsap,K);scatter(koseGeo(),M.steel,K,false)}
+
 // ---------- süs: zincir, parmaklık, saman, mazgal (oynanışa karışmaz) ----------
 function scatter(geo,m,list,shadow=true){if(!list.length)return;const im=new THREE.InstancedMesh(geo,m,list.length);list.forEach((x,i)=>im.setMatrixAt(i,x));im.castShadow=im.receiveShadow=shadow;im.frustumCulled=false;im.userData.ownGeo=true;world.add(im)}
-function dekor(){const links=[],bars=[],holes=[],frames=[],straw=[],merlons=[],d=new THREE.Object3D(),f=new THREE.Object3D();f.add(d);
+function dekor(){const links=[],bars=[],holes=[],frames=[],straw=[],merlons=[],kirik=[],d=new THREE.Object3D(),f=new THREE.Object3D();f.add(d);
   const add=(list,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx)=>{d.position.set(x,y,z);d.rotation.set(rx,ry,rz);d.scale.set(sx,sy,sz);f.updateMatrixWorld(true);list.push(d.matrixWorld.clone())};
   map.forEach((r,y)=>r.forEach((c,x)=>{
     if(!isWall(x,y)){if(c!=='.'||lv===2&&y>12)return;const near=SIDES.find(([a,b])=>isWall(x+a,y+b));f.position.set(x+0.5,0,y+0.5);f.rotation.y=0; // saman yığını
@@ -250,10 +264,14 @@ function dekor(){const links=[],bars=[],holes=[],frames=[],straw=[],merlons=[],d
       if(n>0.86&&!lv){for(const s of [-0.18,0.2])for(let i=0,L=9+noise(x,s*9,2)*9|0;i<L;i++)add(links,s*0.6,1.2-i*0.034,0.028,0,i%2?1.57:0,0,0.55,0.74,0.55)}
       else if(n<(lv?0.07:0.15)&&(lv||noise(x*3+a,y*2+b,61)<0.8)){const k=0.55,Y=0.85;add(holes,0,Y,0.004,0,0,0,k);for(let i=0;i<5;i++)add(bars,(-0.26+i*0.13)*k,Y,0.028,0,0,0,k,0.86*k,k);for(const h of [-0.23,0.23])add(bars,0,Y+h*k,0.03,0,0,1.5708,0.8*k,0.68*k,0.8*k);
         for(const s of [-1,1]){add(frames,0,Y+s*0.47*k,0.02,0,0,0,0.86*k,0.12*k,0.08);add(frames,s*0.38*k,Y,0.02,0,0,0,0.1*k,0.84*k,0.08)}}}
-    if(lv&&(x+y)%2===0&&(faces||x===0||y===0||x===map[0].length-1||y===map.length-1)){f.position.set(x+0.5,0,y+0.5);f.rotation.y=0;add(merlons,0,V.wallH+0.13,0,0,0,0,0.55,0.26,0.55)}}));
-  zindan(links,add,f);panolariKur();
+    if(lv&&(x+y)%2===0&&(faces||x===0||y===0||x===map[0].length-1||y===map.length-1)){f.position.set(x+0.5,0,y+0.5);f.rotation.y=0;const h=0.12+noise(x,y,71)*0.34;add(merlons,0,V.wallH+h/2,0,0,(noise(x,y,72)-0.5)*0.16,noise(x,y,73)>0.7?0.09:0,0.55,h,0.55)}
+    // yıkık sur üstü: her yüzde boyu değişen, yer yer eksik taş sırası ve üstünde kırık parçalar
+    if(lv)for(const [a,b] of SIDES){if(tile(x+a,y+b)!=='.')continue;f.position.set(x+0.5+a*0.5,V.wallH,y+0.5+b*0.5);f.rotation.y=Math.atan2(a,b);
+      for(let i=0;i<4;i++){const n=noise(x*4+i+a,y*4+b,74);if(n<0.24)continue;const h=0.05+n*n*0.3;add(merlons,-0.375+i*0.25,h/2-0.02,-0.15,0,(n*7%1-0.5)*0.12,0,0.24,h+0.04,0.28);
+        if(n>0.62)add(kirik,-0.375+i*0.25+(n*13%1-0.5)*0.1,h+0.025,-0.12-(n*17%1)*0.08,n*9,n*21,0,0.035+(n*31%1)*0.045)}}}));
+  zindan(links,add,f);avlu(add,f,straw);panolariKur();
   scatter(new THREE.TorusGeometry(0.026,0.007,5,10),M.steel,links,false);scatter(Cyl(0.016,0.016,1,6),M.steel,bars,false);scatter(new THREE.PlaneGeometry(0.7,0.86),M.hole,holes,false);
-  scatter(Box(1,1,1),M.rubble,frames,false);scatter(Box(0.009,0.007,0.26),M.straw,straw,false);scatter(Box(1,1,1),M.crackWall,merlons)}
+  scatter(Box(1,1,1),M.rubble,frames,false);scatter(Box(0.009,0.007,0.26),M.straw,straw,false);scatter(Box(1,1,1),M.crackWall,merlons);scatter(new THREE.DodecahedronGeometry(1).scale(1,0.7,0.85),M.rubble,kirik,false)}
 const panoVar=(x,y,a,b)=>[...TARIH.map(t=>t.yer),...SANCAK].some(p=>p[0]===lv&&p[1]===x&&p[2]===y&&p[3]===a&&p[4]===b);
 // Kemer ayakları, fıçı, sandık, moloz, büyük parmaklıklar, ateş kâseleri ve ay ışığı açıklıkları
 const KASE=[[4.1,3.9],[13.5,9.2],[20.4,9.2],[3.6,12.9],[12.6,13]],ACIKLIK=[[3.4,2.2],[8.95,5.2],[14.4,1.95],[17.2,9.6],[3.8,9.9],[13,13],[21.6,12.8]];
@@ -416,7 +434,7 @@ const mix=new ShaderPass(new THREE.ShaderMaterial({uniforms:{base:{value:null},g
   vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'uniform sampler2D base,glow;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(base,u).rgb+texture2D(glow,u).rgb*.55,1.);}'}),'base');
 final.addPass(mix);final.addPass(new OutputPass());
-const black=new THREE.MeshBasicMaterial({color:0,fog:false}),glows=glowExtra;[M.milk,M.gold,M.flame].forEach(m=>glows.add(m));
+const black=new THREE.MeshBasicMaterial({color:0,fog:false}),glows=glowExtra;[M.milk,M.catlak,M.gold,M.flame].forEach(m=>glows.add(m));
 function render(){const undo=[],bg=scene.background;
   scene.traverseVisible(o=>{if(!o.material)return;
     if(o.userData.noGlow)undo.push(o);
@@ -434,8 +452,8 @@ function tiled(m,x,y){const c=m.clone();c.vertexColors=false;for(const k of ['ma
   part(castle,Box(16,2.2,0.8),wall,0,1.1,-3);for(let x=-7.8;x<8;x+=0.8)part(castle,Box(0.42,0.4,0.8),M.stoneDark,x,2.4,-3);
   for(const x of [-5.2,0,5.2]){part(castle,Cyl(0.95,1.05,3,16),tower,x,1.5,-3);for(let i=0;i<8;i++)part(castle,Box(0.36,0.36,0.3),M.stoneDark,x+Math.cos(i*0.785)*0.8,3.15,-3+Math.sin(i*0.785)*0.8)}
   castle.crack=new THREE.Group();castle.add(castle.crack); // süt sızan çatlak
-  for(const z of [[[-2.95,2.05],[-2.7,1.75],[-2.8,1.5],[-2.45,1.2],[-2.6,0.85],[-2.35,0.5],[-2.45,0]],[[-2.8,1.5],[-3.1,1.3],[-3.05,1.05]],[[-2.45,1.2],[-2.1,1.05],[-1.95,0.8]],[[-2.6,0.85],[-2.9,0.6]]])for(let i=1;i<z.length;i++){const [a,b]=[z[i-1],z[i]];part(castle.crack,Box(Math.hypot(b[0]-a[0],b[1]-a[1])+0.05,0.045,0.05),M.milk,(a[0]+b[0])/2,(a[1]+b[1])/2,-2.59,0,0,Math.atan2(b[1]-a[1],b[0]-a[0]))}
-  part(castle,new THREE.CircleGeometry(0.4,24),M.milk,-2.4,0.02,-2.1,-Math.PI/2);
+  for(const z of [[[-2.95,2.05],[-2.7,1.75],[-2.8,1.5],[-2.45,1.2],[-2.6,0.85],[-2.35,0.5],[-2.45,0]],[[-2.8,1.5],[-3.1,1.3],[-3.05,1.05]],[[-2.45,1.2],[-2.1,1.05],[-1.95,0.8]],[[-2.6,0.85],[-2.9,0.6]]])for(let i=1;i<z.length;i++){const [a,b]=[z[i-1],z[i]];part(castle.crack,Box(Math.hypot(b[0]-a[0],b[1]-a[1])+0.05,0.045,0.05),M.catlak,(a[0]+b[0])/2,(a[1]+b[1])/2,-2.59,0,0,Math.atan2(b[1]-a[1],b[0]-a[0]))}
+  part(castle,new THREE.CircleGeometry(0.4,24),M.catlak,-2.4,0.02,-2.1,-Math.PI/2);
   castle.fl=[-3.7,-1.4,1.5,3.8].map(x=>{part(castle,Cyl(0.05,0.03,0.4,8),M.darkWood,x,1.2,-2.5,0.35);const f=part(castle,Ball(0.11),M.flame,x,1.5,-2.42);f.castShadow=false;return f});
   castle.mn=shapes.minaret();castle.mn.position.set(-7,0,-5.5);castle.mn.scale.setScalar(1.5);castle.add(castle.mn);
   const disc=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:COL.milk}));disc.position.set(9,9.5,-22);castle.add(disc);

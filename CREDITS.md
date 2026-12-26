@@ -9,3 +9,5 @@
 | Three.js r188 | https://threejs.org | MIT (`vendor/three/LICENSE`) |
 
 `textures/textures.js`, bu klasördeki `.jpg` dosyalarının oyuna gömülü (biraz sıkıştırılmış) hâlidir.
+
+Ses dosyalarının kaynakları: `sounds/CREDITS.md`. `sounds/sounds.js`, aynı `.ogg` dosyalarının gömülü kopyasıdır.

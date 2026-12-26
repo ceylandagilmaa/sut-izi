@@ -9,7 +9,10 @@ let muted=false,step=0,walked=0,lastP=null,lastLv=-1,cartHere=false,nextAmbient=
 function play(name,v=1){if(!buf[name]||ctx.state!=='running')return;const s=ctx.createBufferSource(),a=ctx.createGain();
   s.buffer=buf[name];a.gain.value=v;s.connect(a);a.connect(out);s.start()}
 function loop(name){const s=ctx.createBufferSource(),a=ctx.createGain();s.buffer=buf[name];s.loop=true;a.gain.value=0;s.connect(a);a.connect(out);s.start();loops[name]=a}
-for(const n of FILES)fetch(`sounds/${n}.ogg`).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b))
+// Çift tıklayınca (file://) tarayıcı fetch'e izin vermez: gömülü kopya yüklenir.
+const gomulu=location.protocol==='file:'&&new Promise((ok,no)=>{const s=document.createElement('script');s.src='sounds/sounds.js';s.onload=ok;s.onerror=no;document.head.append(s)});
+const al=n=>gomulu?gomulu.then(()=>Uint8Array.from(atob(SES[n]),c=>c.charCodeAt(0)).buffer):fetch(`sounds/${n}.ogg`).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()});
+for(const n of FILES)al(n).then(b=>ctx.decodeAudioData(b))
   .then(b=>{buf[n]=b;if(n==='wind'||n==='torch')loop(n)}).catch(e=>console.warn('ses yüklenemedi:',n,e));
 const oldBeep=beep;
 beep=(f,...rest)=>{if(muted)return;const m=BEEP[f];if(!m)return oldBeep(f,...rest);const v=typeof m[1]==='number'?m[1]:1,names=m.filter(n=>typeof n==='string');
@@ -19,7 +22,7 @@ addEventListener('mousedown',wake,true);addEventListener('keydown',e=>{wake();if
 document.addEventListener('visibilitychange',()=>document.hidden?ctx.suspend():ctx.resume());
 const near=(d,max)=>Math.max(0,1-d/max)**2;
 const fade=(n,v)=>loops[n]&&loops[n].gain.setTargetAtTime(v,ctx.currentTime,0.2);
-function torchDist(){let best=1e9;map.forEach((r,y)=>r.forEach((c,x)=>{if(c==='#'&&tile(x,y+1)==='.'&&x%5===2)best=Math.min(best,dist(P,{x:x*T+T/2,y:(y+1)*T}))}));return best} // art3d.js'teki meşale kuralı
+function torchDist(){let best=1e9;if(window.MESALE){for(const t of MESALE)best=Math.min(best,Math.hypot(P.x-t.x*T,P.y-t.z*T));return best}map.forEach((r,y)=>r.forEach((c,x)=>{if(c==='#'&&tile(x,y+1)==='.'&&x%5===2)best=Math.min(best,dist(P,{x:x*T+T/2,y:(y+1)*T}))}));return best} // art3d.js'teki meşale kuralı
 function tick(){requestAnimationFrame(tick);
   const on=state==='play';fade('wind',state==='pause'||state==='lost'?0:VOL.wind);fade('torch',on?VOL.torch*near(torchDist(),HEAR.torch):0);
   if(!on){lastP=null;return}
