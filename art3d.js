@@ -123,12 +123,12 @@ function buildBus(){const b=new THREE.Group();part(b,Box(4.4,1.45,1.3),M.bus,0,1
   for(const x of [-1.4,1.3])for(const s of [-1,1])part(b,Cyl(0.3,0.3,0.2),M.mane,x,0.3,s*0.6,Math.PI/2);
   put(b,sign('5 NUMARA',1.5,0.3,'#14141c',COL.torch,36),-0.2,1.7,0.68);return b}
 
-// Bölüm 2: minarenin gölgesi saklanma yeridir; öbür gölgelerden ayrılsın diye koyu ve çerçeveli.
+// Bölüm 2 ve 3: gölge saklanma yeridir (3. bölümde minarenin gölgesi); öbür gölgelerden ayrılsın diye koyu ve çerçeveli.
 function hideZone(){for(const s of LEVELS[lv].shadows){const X=s.map(p=>p[0]+0.5),Z=s.map(p=>p[1]+0.5),x0=Math.min(...X)-1,z0=Math.min(...Z)-1,w=Math.max(...X)+1-x0,h=Math.max(...Z)+1-z0,k=36;
     const c=document.createElement('canvas');c.width=w*k;c.height=h*k;const x=c.getContext('2d');x.shadowColor='#000';x.shadowBlur=0.42*k;x.shadowOffsetX=5000; // şekil tuvalin dışında, içeri yalnızca bulanık gölgesi düşer
     x.beginPath();X.forEach((a,i)=>x.lineTo((a-x0)*k-5000,(Z[i]-z0)*k));x.closePath();x.fill();
     const f=new THREE.Mesh(new THREE.PlaneGeometry(w,h).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),color:'#02030a',opacity:0.82,transparent:true,depthWrite:false}));f.position.set(x0+w/2,0.012,z0+h/2);f.userData.own=f.userData.noGlow=true;world.add(f)}
-  const mn=make('minaret');mn.position.set(0.6,0,12.6);mn.scale.setScalar(1.6);mn.traverse(o=>{o.castShadow=false});world.add(mn)}
+  if(lv!==2)return;const mn=make('minaret');mn.position.set(9.6,0,16.2);mn.scale.setScalar(1.8);mn.traverse(o=>{o.castShadow=false});world.add(mn)}
 // Bölüm 3: araba surun dışındaki yoldan gelir, gelince kapı açılır ve içeri girer.
 function updateCart(){const c=W.cart,on=!!cart;c.visible=on;const up=on&&cart.wait<=0?1:0;W.bars.scale.y+=((up?0.06:1)-W.bars.scale.y)*0.03;W.bars.position.y=1.25*(1-W.bars.scale.y);if(!on)return;
   const dx=U(door.x);if(cart.wait>0){W.in=0;const x=dx+0.5+cart.wait*0.45;W.cartX=W.cartX===undefined?x:W.cartX+(Math.min(W.cartX,x)-W.cartX)*0.1;
@@ -204,7 +204,7 @@ function build(){
   else{W.hinge=new THREE.Group();gate()}
   world.add(W.door);
   for(const gd of guards){const body=make('guard');body.scale.setScalar(models.guard?0.46:0.44);world.add(body);W.guards.push({body,beam:beam(),step:0})}
-  if(lv===1)hideZone();if(lv===2){W.cart=buildCart();W.cart.scale.setScalar(0.68);world.add(W.cart)}
+  if(lv>0)hideZone();if(lv===2){W.cart=buildCart();W.cart.scale.setScalar(0.68);world.add(W.cart)}
   dekor();window.MESALE=W.torches;
   W.kiz=buildGirl('harput');world.add(W.kiz);W.kiz.rotation.y=Math.PI/2-look.yaw;W.golge=new THREE.Mesh(blobGeo,blobMat);W.golge.userData.noGlow=true;world.add(W.golge);kam.d=V.uzak;kam.pour=0;
   W.girlPos={x:P.x,y:P.y,step:0};moon.shadow.needsUpdate=true}
